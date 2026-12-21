@@ -1,4 +1,5 @@
-// Gugu Aurora Patrol — data: six patrols, aircraft, upgrades, hamlets, medals.
+// Gugu Aurora Patrol — data: eight patrols (48 objective quotas), 3 aircraft,
+// 20 upgrade levels, 12 hamlets, 12 Royal Mail contracts, 10 medals.
 // Every patrol mixes terrain, weather and time of day, and adds its own
 // quota of rings, drones, fish, cargo drops, penguin rescues and storm gates.
 'use strict';
@@ -28,6 +29,14 @@ const MISSIONS = [
     desc:'Baron Blizzard\'s elite wing guards the Galaxy Crown. Loops, rescues, gates — one perfect patrol ends the war.',
     rings:9, drones:11, fish:12, cargo:4, rescue:4, gates:6, timeSec:200, wind:4, spires:.8, droneHp:4, droneFire:1.5, reward:1900, stars:[10500,17000,24500],
     pal:{skyTop:'#04071a',skyMid:'#141b4d',skyBot:'#3b2a7a',sun:'#f4f6ff',sunY:.20,far:'#1c2450',near:'#0d1230',ground:'#6f9cc4',ground2:'#1b2c5e',line:'#d8ecff',accent:'#c77dff',aurora:1} },
+  { id:7, name:'Volcano Mail Run', sub:'Royal Mail over the lava fjord', terrain:'Lava fjord', weather:'Ashfall', time:'Ember dusk',
+    desc:'The volcano post route: drop Royal Mail cargo, photo-pass the hamlets for contract stamps, dodge ash and elite drones.',
+    rings:9, drones:12, fish:12, cargo:5, rescue:4, gates:7, timeSec:210, wind:6, spires:1.1, droneHp:4, droneFire:1.45, reward:2400, stars:[12000,19500,28000],
+    pal:{skyTop:'#2a0f1e',skyMid:'#8a2432',skyBot:'#ff7b3d',sun:'#ffd9a0',sunY:.58,far:'#5e2a33',near:'#33161f',ground:'#4a2c22',ground2:'#b33a1e',line:'#ffd9a0',accent:'#ffcf56',aurora:.3} },
+  { id:8, name:'Paper-Crane Thermal Valley', sub:'Ride thermals with the crane flock', terrain:'Crane valley', weather:'Thermal breeze', time:'Crane dawn',
+    desc:'A thousand paper cranes ride the valley thermals. Chain storm gates, rescue the last floes, stamp the final Royal Mail contracts.',
+    rings:10, drones:13, fish:14, cargo:5, rescue:5, gates:8, timeSec:220, wind:5, spires:.85, droneHp:5, droneFire:1.35, reward:3000, stars:[14000,22500,32000],
+    pal:{skyTop:'#1d4e6e',skyMid:'#7fc8bc',skyBot:'#ffd6e8',sun:'#fff3c4',sunY:.42,far:'#3f7a72',near:'#1e4d47',ground:'#bfe3d0',ground2:'#4a9e8f',line:'#ffffff',accent:'#ff8fab',aurora:.55} },
 ];
 
 const PLANES = [
@@ -56,6 +65,12 @@ const HAMLETS = [
   ['Penguin Post Office','Parcel Point'], ['Aurora Observatory','Skywatch Head'],
   ['Lantern Bridge Town','Bridgewater'], ['Crown Jewel Port','Jewelwater Harbour'],
 ];
+
+// Twelve Royal Mail contracts — one stamp per hamlet, earned in play by a
+// photo pass (V), a rescue delivery (B) or a cargo drop (C) at that hamlet.
+const CONTRACTS = HAMLETS.map(([name, shore], i) => ({
+  id: i, hamlet: name, shore, name: name + ' Royal Mail',
+}));
 
 const MEDALS = [
   { id:'festival', icon:'🏮', name:'Lantern Festival', hint:'Fly over 3 hamlets' },

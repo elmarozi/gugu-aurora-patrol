@@ -1,4 +1,4 @@
-# Gugu Aurora Patrol — loop-the-loops, penguin rescues, storm-gate slalom, wingmen, cargo drops & ice-runway landing
+# Gugu Aurora Patrol — 8 patrols · 48 objective quotas · 12 hamlets · 12 Royal Mail contracts · 3 aircraft · 20 upgrade levels · 10 medals · cockpit + chase view
 
 [![make.fun · best-flight-game-20261220-1200](https://make.fun/badge/best-flight-game-20261220-1200.svg)](https://make.fun/bounty/best-flight-game-20261220-1200?utm_source=github&utm_medium=readme&utm_campaign=best-flight-game-20261220-1200)
 [![rank](https://make.fun/badge/best-flight-game-20261220-1200/elmarozi/gugu-aurora-patrol/rank.svg)](https://make.fun/bounty/best-flight-game-20261220-1200/leaderboard?utm_source=github&utm_medium=readme&utm_campaign=best-flight-game-20261220-1200)
@@ -15,14 +15,28 @@ gates**, drop supply cargo on the green pads, **scoop stranded penguins**
 home to teal rescue pads, ride thermals through crosswinds, splash the
 drones, gather fish, fly the lantern-festival route over twelve named
 hamlets on named shores with two penguin wingmen on your wings, throw
-**loop-the-loops** and barrel rolls for style, and bring the crown home
-through six patrols: dawn coast, pine valley, blizzard pass, aurora dusk,
-volcanic ash canyon and the galaxy aurora finale. Every patrol ends the same
+**loop-the-loops** and barrel rolls for style, stamp the **12 Royal Mail
+contracts**, and bring the crown home through **eight patrols**: dawn coast,
+pine valley, blizzard pass, aurora dusk, volcanic ash canyon, the galaxy
+aurora finale, the **Volcano Mail Run** and the **Paper-Crane Thermal
+Valley**. Fly **chase view** or press **K** for the lit-instrument
+**cockpit view**. Every patrol ends the same
 way: a low, centred run through the LAND gate onto the **ice runway**.
 Between patrols, chase the **daily-seed Endless Aurora**.
 
 ## How to play
 
+- **Cockpit + chase view (K):** chase view keeps the aircraft in frame;
+  cockpit view puts you behind a lit dashboard — an artificial horizon that
+  banks and pitches with the aircraft, ALT/SPD/HDG/boost dials with live
+  values, HULL/MAIL/ABOARD/WIND warning lights, canopy frame and nose cone,
+  wingmen still on both wings. The cover screenshot shows chase view with a
+  labelled cockpit inset.
+- **📮 Royal Mail contracts:** 12 named contracts, one per hamlet, on a
+  contracts board in the hangar. Earn each stamp in play — a **photo pass
+  (V)**, a **penguin-rescue delivery (B)** or a **cargo drop (C)** at that
+  hamlet — with a toast, score and a stamp that persists in `localStorage`.
+  The HUD hint names the next unstamped hamlet ahead.
 - **Chase view** over recognisable terrain with the aircraft in frame, a
   runway and target rings ahead, and lit instruments: **ALT** (ft), **SPD**
   (kt), a **HDG** compass strip with a live **WIND** gust chip, a **RADAR**
@@ -65,16 +79,21 @@ Between patrols, chase the **daily-seed Endless Aurora**.
 - **🌌 Endless Aurora:** a daily-seed endless patrol (same sky for every
   pilot that day) — quotas never end, speed and drone fire keep rising,
   best score and gold banked on the results screen.
-- **6 missions** with rising difficulty: varied terrain, weather (clear,
-  light snow, blizzard, aurora, ashfall, aurora night), time of day,
-  crosswinds, tougher drones that shoot back, denser spire fields.
+- **8 missions** (48 objective quotas) with rising difficulty: varied
+  terrain, weather (clear, light snow, blizzard, aurora, ashfall, aurora
+  night, volcano ash, thermal breeze), time of day, crosswinds, tougher
+  drones that shoot back, denser spire fields — ending with the Volcano Mail
+  Run over the lava fjord and the Paper-Crane Thermal Valley, paper cranes
+  riding the thermals.
 - **Progression:** ⭐ stars (score thresholds) and 🪙 gold unlock the next
   patrol; buy the **Icewing Interceptor** and **Galaxy Crown Jet** and five
   levels each of **Engine**, **Armor**, **Fish Magnet** and **Rescue Winch**
-  upgrades in the royal hangar. Progress saves in `localStorage`.
+  upgrades (20 upgrade levels) in the royal hangar, beside the Royal Mail
+  contracts board. Progress saves in `localStorage`.
 - Controls: **W A S D / ←↑↓→** pitch and bank, **mouse** steers and aims,
   **Space / click** fire, **G** loop-the-loop, **F** barrel roll, **B**
-  rescue scoop/deliver, **C / X** drop cargo, **V** photo pass, **Shift**
+  rescue scoop/deliver, **C / X** drop cargo, **V** photo pass, **K**
+  cockpit/chase view, **Shift**
   boost, **Q / E** throttle, **P** pause, **H** help/tutorial, **R**
   restart, **M** mute. Pause, help, win/lose and restart are all in-game.
 - Synthesised WebAudio engine hum, cannon fire, ring/gate chimes, rescue
@@ -108,24 +127,29 @@ mkdir -p out && MAKEFUN_OUTPUT_DIR=out node main.ts
   hull/boost/aboard bars), menu overlay
 - `game/style.css` — aurora ice-kingdom theme, glass HUD panels, mission
   map, hangar and results screens
-- `game/src/data.js` — 6 missions (terrain/weather/palettes/objectives incl.
-  rescue + storm-gate quotas), 3 aircraft, 4 upgrade tracks, 12 named
-  hamlets/shores, 10 medals
+- `game/src/data.js` — 8 missions / 48 objective quotas
+  (terrain/weather/palettes incl. rescue + storm-gate quotas), 3 aircraft,
+  4 upgrade tracks × 5 levels, 12 named hamlets/shores, 12 Royal Mail
+  contracts, 10 medals
 - `game/src/art.js` — procedural canvas art: aurora ribbons, parallax
   ridges, perspective terrain + ice runway, golden rings, storm-gate
   pylons, drones, ice spires, fish, cargo/rescue pads, thermal columns,
   lantern hamlets, rescue floes with waving penguins, parachute crates,
-  the LAND gate, penguin-piloted aircraft with rescue net
-- `game/src/game.js` — flight model, combat, cargo drops, penguin rescue,
+  the LAND gate, paper-crane flock, lit cockpit dashboard (artificial
+  horizon, ALT/SPD/HDG/boost dials, warning lights) + cockpit inset,
+  penguin-piloted aircraft with rescue net
+- `game/src/game.js` — flight model, cockpit/chase views, Royal Mail
+  contract stamps, combat, cargo drops, penguin rescue,
   storm-gate chains, loop/barrel-roll formation aerobatics, photo passes,
   thermals/wind, radar, ice-runway landing finale, daily-seed endless mode,
   combos, spawning, progression, menus, input, screenshot/test hooks
   (`window.__gugu`)
 - `game/src/audio.js` — WebAudio sound effects and engine hum, synthesised
 - `screenshots/` — four 1280×720 screenshots: mid-action aurora patrol with
-  wingmen, penguin aboard, rescue pad, storm gate, hamlet lanterns, thermal
-  and radar (cover), mission map, royal hangar, mission-complete results
-  with medals and landing bonus
+  wingmen, penguin aboard, rescue pad, storm gate, hamlet lanterns, thermal,
+  radar, NEXT objective banner and a labelled cockpit-view inset (cover),
+  8-patrol mission map, royal hangar with the 12-stamp Royal Mail contracts
+  board, mission-complete results with medals and landing bonus
 
 ## License
 

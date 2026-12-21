@@ -14,7 +14,8 @@
 
   // ---------- save / progression ----------
   let save = { gold: 0, unlocked: 1, stars: {}, plane: 'cub', owned: ['cub'],
-               upgrades: { engine: 0, armor: 0, magnet: 0, winch: 0 }, medals: [], bestEndless: 0 };
+               upgrades: { engine: 0, armor: 0, magnet: 0, winch: 0 }, medals: [], bestEndless: 0,
+               contracts: [] }; // Royal Mail stamps earned (hamlet ids), persisted
   try { const raw = localStorage.getItem(SAVE_KEY); if (raw) save = Object.assign(save, JSON.parse(raw)); } catch {}
   const persist = () => { try { localStorage.setItem(SAVE_KEY, JSON.stringify(save)); } catch {} };
   const planeDef = () => PLANES.find((p) => p.id === save.plane) || PLANES[0];
@@ -40,7 +41,7 @@
     gateChain: 0, gateChainT: 0, bestChain: 0, landing: false, landingBonus: 0,
     wind: 0, windT: 0, spawnT: 0, hamletIdx: 0, countdown: 0, bannerT: 0, flashT: 0,
     rollT: 0, rollCd: 0, loopT: 0, loopCd: 0, photoCd: 0, fireCd: 0, invulnT: 0, thermalCd: 0,
-    result: null, mouse: { x: W / 2, y: H / 2, down: false, active: false },
+    result: null, view: 'chase', cockpitInset: false, mouse: { x: W / 2, y: H / 2, down: false, active: false },
   };
   const keys = {};
   let lastTs = 0, menuT = 0;
@@ -87,7 +88,7 @@
     if (kind === 'drone') { e.y = y ?? rand(0.3, 0.78); e.hp = m.droneHp; e.maxHp = m.droneHp; e.fireT = rand(1.2, 3); e.elite = S.mission.id >= 6 && rng() < 0.3; if (e.elite) { e.hp += 2; e.maxHp += 2; } }
     if (kind === 'fish') e.y = y ?? rand(0.2, 0.82);
     if (kind === 'pad' || kind === 'rescuePad' || kind === 'floe' || kind === 'spire' || kind === 'hamlet') e.y = 0;
-    if (kind === 'hamlet') { const h = HAMLETS[S.hamletIdx % HAMLETS.length]; e.name = h[0]; e.shore = h[1]; S.hamletIdx++; e.x = x ?? (rng() < 0.5 ? rand(-0.95, -0.55) : rand(0.55, 0.95)); }
+    if (kind === 'hamlet') { e.hamletId = S.hamletIdx % HAMLETS.length; const h = HAMLETS[e.hamletId]; e.name = h[0]; e.shore = h[1]; S.hamletIdx++; e.x = x ?? (rng() < 0.5 ? rand(-0.95, -0.55) : rand(0.55, 0.95)); }
     if (kind === 'land') { e.x = 0; e.y = 0.3; }
     S.entities.push(e);
     return e;
@@ -142,7 +143,7 @@
     S.gateChain = 0; S.gateChainT = 0; S.bestChain = 0;
     S.landing = false; S.landingBonus = 0; S.wind = 0; S.windT = 2; S.spawnT = 0;
     S.rollT = S.loopT = S.rollCd = S.loopCd = S.photoCd = S.fireCd = S.invulnT = 0;
-    S.result = null; S.mode = 'flight'; S.countdown = 1.05;
+    S.result = null; S.mode = 'flight'; S.countdown = 1.05; S.view = 'chase'; S.cockpitInset = false;
     // Opening tableau: ring + gate + hamlet already on the horizon.
     spawn('ring', 620, 0.1, 0.55); spawn('gate', 880, -0.2, 0.45);
     spawn('hamlet', 760, 0.78); spawn('fish', 480, -0.3, 0.5); spawn('drone', 840, 0.35, 0.6);
@@ -191,7 +192,7 @@
       goldEarned = m.reward + stars * 120 + Math.floor(S.score / 60);
       save.gold += goldEarned;
       save.stars[m.id] = Math.max(save.stars[m.id] || 0, stars);
-      save.unlocked = Math.max(save.unlocked, Math.min(6, m.id + 1));
+      save.unlocked = Math.max(save.unlocked, Math.min(MISSIONS.length, m.id + 1));
     }
     if (S.endless) {
       goldEarned = Math.floor(S.score / 80); save.gold += goldEarned;
@@ -215,6 +216,34 @@
     Sound.hurt();
     if (S.plane.hull <= 0) { S.plane.hull = 0; burst(W / 2, 430, '#ff7b54', 42, 300); Sound.boom(); endMission(false, 'Hull destroyed — the patrol plane went down over the fjord.'); }
   }
+
+  // ---------- Royal Mail contracts + cockpit view ----------
+  function earnContract(hamletId, how) {
+    if (hamletId === undefined || hamletId === null) return false;
+    if (!Array.isArray(save.contracts)) save.contracts = [];
+    if (save.contracts.includes(hamletId)) return false;
+    save.contracts.push(hamletId); persist();
+    const c = CONTRACTS[hamletId];
+    addScore(300, W / 2, 318, '📮 MAIL STAMP!');
+    banner(`📮 ROYAL MAIL STAMP — ${c.hamlet.toUpperCase()} (${save.contracts.length}/12)`, 2.1);
+    burst(W / 2, 330, '#ffcf56', 30, 240); Sound.festival();
+    return true;
+  }
+  function toggleView() {
+    if (S.mode !== 'flight') return snapshot();
+    S.view = S.view === 'cockpit' ? 'chase' : 'cockpit';
+    banner(S.view === 'cockpit' ? '🕹 COCKPIT VIEW — LIT INSTRUMENTS!' : '✈️ CHASE VIEW', 1.3);
+    Sound.click();
+    return snapshot();
+  }
+  const cockpitInfo = () => {
+    const pl = S.plane;
+    return { bank: pl.bank, pitch: clamp((pl.y - 0.5) * 0.9 + pl.vy * 0.35, -0.6, 0.6),
+      alt: Math.round(180 + pl.y * 980), spd: Math.round(190 + pl.throttle * 190 + planeDef().speed * 7),
+      hdg: Math.round(((pl.hdg % 360) + 360) % 360), wind: S.wind,
+      hullFrac: pl.hull / pl.maxHull, boost: Math.round(pl.boost), carrying: S.carrying > 0,
+      contracts: (save.contracts || []).length, t: S.t, def: planeDef() };
+  };
 
   // ---------- pilot actions ----------
   const nearEnt = (kinds, zMin, zMax, dxMax) => S.entities
@@ -242,6 +271,7 @@
         const pts = addScore(650 + save.upgrades.winch * 90, W / 2, 270, '🐧 RESCUED!');
         banner(`🐧 PENGUIN DELIVERED! +${fmt(pts)}`, 1.7);
         burst(W / 2, 380, '#80ffdb', 26, 230); Sound.deliver();
+        if (pad.kind === 'hamlet') earnContract(pad.hamletId, 'rescue');
         maybeComplete();
       } else banner('🐧 FIND A TEAL RESCUE PAD OR HAMLET — THEN B', 1.5);
     } else {
@@ -282,6 +312,7 @@
       S.photos++;
       const pts = addScore(420, W / 2, 255, '📸 PHOTO PASS!');
       banner(`📸 ${ham.name.toUpperCase()} — PHOTO PASS +${fmt(pts)}`, 1.7);
+      earnContract(ham.hamletId, 'photo');
     } else banner('📸 NO HAMLET IN FRAME — AIM AT THE LANTERNS', 1.3);
     return snapshot();
   }
@@ -418,7 +449,11 @@
           c.pad.done = true; S.counts.cargo++;
           addScore(560, W / 2, 300, '📦 DELIVERED!');
           banner('📦 CARGO DELIVERED TO THE PAD!', 1.5);
-          burst(W / 2, 500, '#a7f36d', 24, 210); Sound.cargoHit(); maybeComplete();
+          burst(W / 2, 500, '#a7f36d', 24, 210); Sound.cargoHit();
+          const nearHam = S.entities.filter((e) => e.kind === 'hamlet' && Math.abs(e.x - c.pad.x) < 0.75)
+            .sort((a, b) => Math.abs(a.x - c.pad.x) - Math.abs(b.x - c.pad.x))[0];
+          if (nearHam) earnContract(nearHam.hamletId, 'cargo');
+          maybeComplete();
         } else { floater(W / 2, 470, '📦 crate splashed in the fjord', '#9fd8e8', 24); breakCombo(''); }
       }
     }
@@ -502,15 +537,18 @@
     el.classList.toggle('done', !S.endless && count >= total);
   };
   function nearestHint() {
-    if (S.landing) return '🛬 LAND gate ahead — fly LOW + CENTRED through it!';
-    if (S.carrying > 0) return '🐧 Penguin aboard! Deliver to a TEAL rescue pad or hamlet — press B';
+    if (S.landing) return 'NEXT: 🛬 LAND gate ahead — fly LOW + CENTRED through it!';
+    if (S.carrying > 0) return 'NEXT: 🐧 Penguin aboard! Deliver to a TEAL rescue pad or hamlet — press B';
     const floe = nearEnt(['floe'], 40, 900, 9);
-    if (floe && need('rescue') > 0) return '🐧 Stranded penguin on a floe — fly LOW over it + B to scoop';
+    if (floe && need('rescue') > 0) return 'NEXT: 🐧 Stranded penguin on a floe — fly LOW over it + B to scoop';
     const pad = nearEnt(['pad'], 40, 700, 9);
-    if (pad && need('cargo') > 0) return '📦 Green cargo pad ahead — line up + press C to drop';
+    if (pad && need('cargo') > 0) return 'NEXT: 📦 Green cargo pad ahead — line up + press C to drop';
     const gate = nearEnt(['gate'], 40, 700, 9);
-    if (gate && need('gates') > 0) return '⛩ Storm gate ahead — thread the arch to chain +seconds';
-    return 'WASD/mouse steer · Space fire · F roll · G loop · C cargo · B rescue · V photo · Shift boost';
+    if (gate && need('gates') > 0) return 'NEXT: ⛩ Storm gate ahead — thread the arch to chain +seconds';
+    const ham = nearEnt(['hamlet'], 60, 760, 9);
+    if (ham && !(save.contracts || []).includes(ham.hamletId))
+      return `NEXT: 📮 ${ham.name} — photo-pass (V) for its Royal Mail stamp!`;
+    return 'NEXT: WASD/mouse steer · Space fire · K cockpit · F roll · G loop · C cargo · B rescue · V photo';
   }
   function updateHud() {
     const pl = S.plane, m = S.mission;
@@ -591,6 +629,7 @@
     Art.terrain(ctx, W, H, pal, S.t, S.dist + menuT * (inFlight ? 0 : 0.55), S.plane.x, S.mission.id || 4);
     if (!inFlight) { renderMenuScene(pal); drawFx(); return; }
 
+    if (S.mission.id === 8) Art.paperCranes(ctx, W, S.t);
     // Entities far -> near
     const sorted = [...S.entities].sort((a, b) => b.z - a.z);
     for (const e of sorted) {
@@ -605,7 +644,7 @@
         case 'pad': Art.pad(ctx, p.x, HORIZON + (668 - HORIZON) * p.p, p.s, S.t, 'cargo'); break;
         case 'rescuePad': Art.pad(ctx, p.x, HORIZON + (668 - HORIZON) * p.p, p.s, S.t, 'rescue'); break;
         case 'thermal': Art.thermal(ctx, p.x, HORIZON + (668 - HORIZON) * p.p, p.s, S.t); break;
-        case 'spire': Art.spire(ctx, p.x, HORIZON + (668 - HORIZON) * p.p, p.s, S.mission.id === 5); break;
+        case 'spire': Art.spire(ctx, p.x, HORIZON + (668 - HORIZON) * p.p, p.s, S.mission.id === 5 || S.mission.id === 7); break;
         case 'hamlet': Art.hamlet(ctx, p.x, HORIZON + (668 - HORIZON) * p.p, p.s * 0.92, S.t, e.name, e.shore, e.seed); break;
         case 'floe': Art.floe(ctx, p.x, HORIZON + (668 - HORIZON) * p.p, p.s, S.t, e.done); break;
       }
@@ -619,7 +658,8 @@
       ctx.strokeStyle = t.color; ctx.lineWidth = t.enemy ? 3.4 : 4.2; ctx.globalAlpha = 1 - t.t / 0.13;
       ctx.beginPath(); ctx.moveTo(t.x1, t.y1); ctx.lineTo(t.x2, t.y2); ctx.stroke(); ctx.globalAlpha = 1;
     }
-    drawFormation();
+    if (S.view === 'cockpit') { drawWingmenOnly(); Art.cockpit(ctx, W, H, cockpitInfo()); }
+    else { drawFormation(); if (S.cockpitInset) Art.cockpitInset(ctx, 14, 148, cockpitInfo()); }
     drawFx();
     if (S.countdown > 0) Art.label(ctx, String(Math.ceil(S.countdown)), W / 2, 300, 110, '#ffe9a8');
     if (S.flashT > 0) { // photo-pass frame
@@ -630,6 +670,15 @@
       });
       Art.label(ctx, '📸 PHOTO PASS', W / 2, 128, 36, '#fff');
     }
+  }
+  function drawWingmenOnly() {
+    const ps = planeScreen(), def = planeDef();
+    Art.plane(ctx, Math.max(95, ps.x - 398), ps.y - 60 + Math.sin(S.t * 3.1) * 7, 0.5, def, S.plane.bank * 0.85, 0,
+      { t: S.t, scarf: '#2ec4b6', crown: false, name: '🐧 PEBBLE' });
+    Art.plane(ctx, Math.min(W - 95, ps.x + 398), ps.y - 60 + Math.cos(S.t * 2.7) * 7, 0.5, def, S.plane.bank * 0.85, 0,
+      { t: S.t, scarf: '#ff5d8f', crown: false, name: '🐧 NIXIE' });
+    ctx.strokeStyle = 'rgba(255,233,168,.9)'; ctx.lineWidth = 2.6;
+    ctx.beginPath(); ctx.arc(S.mouse.x, S.mouse.y, 17, 0, Math.PI * 2); ctx.stroke();
   }
   function drawFormation() {
     const ps = planeScreen(), def = planeDef();
@@ -650,8 +699,8 @@
     const invuln = S.invulnT > 0 && Math.sin(S.t * 26) > 0 || S.rollT > 0 || S.loopT > 0;
     // wingmen first (behind lead), labelled, looping/rolling in formation
     const wm = [
-      { dx: -272, dy: 52 + Math.sin(S.t * 3.1) * 7, name: '🐧 PEBBLE', scarf: '#2ec4b6' },
-      { dx: 272, dy: 52 + Math.cos(S.t * 2.7) * 7, name: '🐧 NIXIE', scarf: '#ff5d8f' },
+      { dx: -225, dy: 52 + Math.sin(S.t * 3.1) * 7, name: '🐧 PEBBLE', scarf: '#2ec4b6' },
+      { dx: 225, dy: 52 + Math.cos(S.t * 2.7) * 7, name: '🐧 NIXIE', scarf: '#ff5d8f' },
     ];
     for (const w of wm) {
       const wx = ps.x + w.dx, wy = ps.y + w.dy + loopY * 0.92;
@@ -717,7 +766,7 @@
     const d = dailySeed();
     setScreen(`<div class="screen">
       <h1 class="game-title">GUGU<br><span class="aurora">AURORA PATROL</span></h1>
-      <div class="tagline">➰ Loop-the-loops · 🐧 Penguin rescues · ⛩ Storm-gate slalom · 🏮 Lantern hamlets</div>
+      <div class="tagline">8 patrols · 48 objective quotas · 12 hamlets · 12 Royal Mail contracts · 3 aircraft · 20 upgrade levels · 10 medals · cockpit + chase view</div>
       <div class="sub">Baron Blizzard's drones raid the fjords and strand penguins on cracking floes.
       Thread rings, drop cargo, scoop the stranded home, chain storm gates for time,
       photo-pass twelve named shores with Pebble &amp; Nixie on your wings — then land on the ice runway.</div>
@@ -727,8 +776,8 @@
         <button class="big-btn alt" id="btn-hangar">🛩️ ROYAL HANGAR</button>
         <button class="big-btn alt" id="btn-how">❓ HOW TO PLAY</button>
       </div>
-      <div class="pilot-log">🪙 ${fmt(save.gold)} gold · ⭐ ${Object.values(save.stars).reduce((a, b) => a + b, 0)}/18 ·
-        🌌 Endless best ${fmt(save.bestEndless)}<br>🏅 ${medalLine()}</div>
+      <div class="pilot-log">🪙 ${fmt(save.gold)} gold · ⭐ ${Object.values(save.stars).reduce((a, b) => a + b, 0)}/24 ·
+        📮 Royal Mail ${(save.contracts || []).length}/12 stamps · 🌌 Endless best ${fmt(save.bestEndless)}<br>🏅 ${medalLine()}</div>
     </div>`);
     $('btn-fly').onclick = () => { Sound.click(); showMissions(); };
     $('btn-endless').onclick = () => { Sound.click(); startMission(0, true); };
@@ -741,7 +790,7 @@
     const cards = MISSIONS.map((m) => {
       const locked = m.id > save.unlocked, st = save.stars[m.id] || 0;
       return `<button class="mission-card" data-mission="${m.id}" ${locked ? 'disabled' : ''}>
-        <div class="m-num">MISSION ${m.id} · ${m.terrain.toUpperCase()} · ${m.weather.toUpperCase()} · ${m.time.toUpperCase()}</div>
+        <div class="m-num"><span class="m-big">${m.id}</span> MISSION ${m.id} · ${m.terrain.toUpperCase()} · ${m.weather.toUpperCase()}</div>
         <div class="m-name">${locked ? '🔒 ' : ''}${m.name}</div>
         <div class="m-sub">${m.sub}</div>
         <div class="m-meta">⭕ ${m.rings} · 🛸 ${m.drones} · 🐟 ${m.fish} · 📦 ${m.cargo} · 🐧 ${m.rescue} · ⛩️ ${m.gates}<br>
@@ -750,7 +799,7 @@
       </button>`;
     }).join('');
     setScreen(`<div class="screen solid">
-      <h2>🗺️ PATROL MAP — SIX AURORA PATROLS</h2>
+      <h2>🗺️ PATROL MAP — 8 AURORA PATROLS</h2>
       <div class="sub">Every patrol: rings + drones + fish + cargo + 🐧 rescues + ⛩ storm gates, then the 🛬 ice-runway landing.
       &nbsp;🪙 ${fmt(save.gold)} · 🏅 ${medalLine()}</div>
       <div class="mission-grid">${cards}</div>
@@ -785,11 +834,23 @@
         <button class="card-btn" data-upgrade="${u.id}" ${maxed || save.gold < upgradeCost(lvl) ? 'disabled' : ''}>
         ${maxed ? 'MAX LEVEL' : `UPGRADE — 🪙 ${fmt(upgradeCost(lvl))}`}</button></div>`;
     }).join('');
-    setScreen(`<div class="screen solid">
+    const stamps = CONTRACTS.map((c) => {
+      const got = (save.contracts || []).includes(c.id);
+      return `<div class="contract-stamp ${got ? 'earned' : 'locked'}">
+        <div class="stamp-icon">${got ? '📮' : '✉️'}</div>
+        <div class="stamp-name">${c.hamlet}</div>
+        <div class="stamp-shore">${c.shore} · ${got ? '✓ STAMPED' : 'no stamp yet'}</div></div>`;
+    }).join('');
+    setScreen(`<div class="screen solid hangar-screen">
       <h2>🛩️ ROYAL HANGAR</h2>
-      <div class="sub">Three aircraft, four upgrade tracks, one very determined penguin. &nbsp;🪙 <b>${fmt(save.gold)} gold</b></div>
+      <div class="sub">3 aircraft · 20 upgrade levels · 12 Royal Mail contracts. &nbsp;🪙 <b>${fmt(save.gold)} gold</b></div>
       <div class="hangar-grid">${planes}</div>
       <div class="upgrade-row">${ups}</div>
+      <div class="contracts-board">
+        <div class="contracts-title">📮 ROYAL MAIL CONTRACTS — ${(save.contracts || []).length}/12 STAMPS
+          <span>earn a stamp at a hamlet: 📸 photo pass (V) · 🐧 rescue delivery (B) · 📦 cargo drop (C)</span></div>
+        <div class="contracts-grid">${stamps}</div>
+      </div>
       <div class="btn-row"><button class="big-btn" id="btn-fly2">✈️ MISSION MAP</button>
       <button class="big-btn alt" id="btn-back2">⬅ TITLE</button></div></div>`);
     overlay.querySelectorAll('[data-plane]').forEach((b) => b.onclick = () => {
@@ -823,6 +884,8 @@
         <div><kbd>C</kbd>/<kbd>X</kbd> 📦 drop cargo on a green pad</div>
         <div><kbd>V</kbd> 📸 photo pass over a lantern hamlet</div><div>⛩️ Thread <b>storm gates</b> to chain +seconds &amp; score</div>
         <div>🌪 Thermals lift + refill boost; 💨 crosswinds push you</div><div>🛬 Finish objectives, then fly the LAND gate low + centred</div>
+        <div><kbd>K</kbd> 🕹 <b>cockpit view</b> — lit horizon + ALT/SPD/HDG dials (K again = chase view)</div>
+        <div>📮 <b>Royal Mail contracts</b>: 12 hamlet stamps — earn by photo pass (V), rescue delivery (B) or cargo drop (C) at that hamlet; board in the hangar</div>
         <div><kbd>P</kbd> pause · <kbd>H</kbd> help · <kbd>R</kbd> restart</div><div><kbd>M</kbd> mute · 🌌 Endless = daily-seed aurora run</div>
       </div>
       <div class="btn-row"><button class="big-btn" id="btn-close-help">✈️ BACK TO THE SKY</button></div></div>`);
@@ -877,12 +940,13 @@
           ${row('⛩️', 'Storm gates (best chain)', `${c.gates}/${S.endless ? '∞' : o.gates} · ×${S.bestChain}`)}
           ${row('➰', 'Loops / 🌀 rolls / 📸 photos / 🏮 hamlets', `${S.loops} / ${S.rolls} / ${S.photos} / ${S.festival}`)}
           ${row('🛬', 'Landing bonus', fmt(S.landingBonus))}
+          ${row('📮', 'Royal Mail stamps', `${(save.contracts || []).length}/12`)}
           ${row('🪙', 'Gold earned', `+${fmt(r.goldEarned)} (total ${fmt(save.gold)})`)}
         </table>
         <div class="medals">${medals}</div>
       </div>
       <div class="btn-row">
-        ${r.won && !S.endless && S.mission.id < 6 ? '<button class="big-btn" id="btn-next">▶ NEXT PATROL</button>' : ''}
+        ${r.won && !S.endless && S.mission.id < MISSIONS.length ? '<button class="big-btn" id="btn-next">▶ NEXT PATROL</button>' : ''}
         <button class="big-btn ${r.won ? 'alt' : ''}" id="btn-retry">↻ FLY AGAIN</button>
         <button class="big-btn alt" id="btn-map">🗺️ MISSION MAP</button>
         <button class="big-btn alt" id="btn-hangar3">🛩️ HANGAR</button>
@@ -906,6 +970,7 @@
       else if (S.mode === 'help') closeHelp();
     }
     if (S.mode !== 'flight') return;
+    if (ev.code === 'KeyK') toggleView();
     if (ev.code === 'KeyF') barrelRoll();
     if (ev.code === 'KeyG') loopLoop();
     if (ev.code === 'KeyV') photoPass();
@@ -939,7 +1004,9 @@
       cargoStock: S.cargoStock, carrying: S.carrying, festival: S.festival, photos: S.photos,
       rolls: S.rolls, loops: S.loops, gateChain: S.gateChain, bestChain: S.bestChain,
       landing: S.landing, landingBonus: S.landingBonus, gold: save.gold, plane: save.plane,
-      unlocked: save.unlocked, entities: S.entities.length,
+      unlocked: save.unlocked, entities: S.entities.length, view: S.view,
+      contracts: [...(save.contracts || [])], contractCount: (save.contracts || []).length,
+      missionsTotal: MISSIONS.length,
       kinds: S.entities.reduce((a, e) => { a[e.kind] = (a[e.kind] || 0) + 1; return a; }, {}),
       result: S.result,
     };
@@ -948,31 +1015,33 @@
     if (name === 'cover') {
       save.gold = Math.max(save.gold, 2450); save.plane = 'icewing';
       if (!save.owned.includes('icewing')) save.owned.push('icewing');
-      startMission(4); S.countdown = 0;
+      save.contracts = [0, 1, 2, 4, 7, 8, 10];
+      startMission(4); S.countdown = 0; S.cockpitInset = true; S.hamletIdx = 1;
       S.score = 12840; S.combo = 3.5; S.comboT = 99; S.gateChainT = 99; S.timer = 96; S.gateChain = 3; S.bestChain = 3;
       S.counts = { rings: 4, drones: 5, fish: 7, cargo: 2, rescue: 1, gates: 3 };
       S.festival = 2; S.photos = 2; S.loops = 1; S.rolls = 1; S.carrying = 1; S.cargoStock = 4;
       S.plane.x = 0.02; S.plane.y = 0.5; S.plane.hull = S.plane.maxHull - 14; S.plane.boost = 72;
       S.entities = [];
-      spawn('hamlet', 300, 1.18); spawn('hamlet', 800, -0.9);
-      spawn('ring', 230, 0.05, 0.56); spawn('ring', 580, -0.32, 0.68);
-      spawn('gate', 390, -0.74, 0.46); spawn('drone', 300, 0.64, 0.76);
-      spawn('drone', 720, -0.5, 0.62); spawn('fish', 250, -0.58, 0.4);
-      spawn('fish', 540, 0.34, 0.84); spawn('pad', 410, -0.72);
-      spawn('rescuePad', 235, 0.6);
-      spawn('thermal', 330, -0.88); spawn('spire', 760, 0.95);
+      spawn('hamlet', 150, 1.25); spawn('hamlet', 820, -0.95);
+      spawn('ring', 230, 0.05, 0.56); spawn('ring', 600, -0.3, 0.7);
+      spawn('gate', 300, -0.58, 0.46); spawn('drone', 300, 0.64, 0.76);
+      spawn('drone', 740, -0.5, 0.62); spawn('fish', 540, 0.34, 0.84);
+      spawn('pad', 190, -0.8); spawn('rescuePad', 230, 0.42);
+      spawn('thermal', 300, -1.5); spawn('spire', 780, 0.95);
       S.mouse.x = 880; S.mouse.y = 250;
       banner('🐧 PENGUIN ABOARD!', 3);
-      floater(430, 300, '+1,820 ⛩ GATE CHAIN ×3', '#e0aaff', 32);
+      floater(565, 272, '+1,820 ⛩ GATE CHAIN ×3', '#e0aaff', 32);
       updateHud();
     } else if (name === 'missions') {
-      save.gold = Math.max(save.gold, 2450); save.unlocked = 6;
-      save.stars = { 1: 3, 2: 3, 3: 2, 4: 2, 5: 1 };
+      save.gold = Math.max(save.gold, 2450); save.unlocked = 8;
+      save.stars = { 1: 3, 2: 3, 3: 2, 4: 2, 5: 1, 6: 1, 7: 1 };
+      save.contracts = [0, 1, 2, 4, 7, 8, 10];
       save.medals = ['festival', 'photo', 'loop', 'rescue', 'slalom', 'cargo'];
       showMissions();
     } else if (name === 'hangar') {
       save.gold = Math.max(save.gold, 2450); save.owned = ['cub', 'icewing', 'galaxy'];
       save.plane = 'icewing'; save.upgrades = { engine: 3, armor: 2, magnet: 2, winch: 3 };
+      save.contracts = [0, 1, 2, 4, 7, 8, 10];
       showHangar();
     } else if (name === 'victory') {
       save.plane = 'icewing'; if (!save.owned.includes('icewing')) save.owned.push('icewing');
@@ -980,6 +1049,7 @@
       S.counts = { ...S.objectives }; S.score = 18450; S.combo = 4;
       S.festival = 4; S.photos = 3; S.loops = 3; S.rolls = 2; S.bestChain = 5; S.gateChain = 5;
       S.landing = true; S.landingBonus = 2050; S.plane.hull = S.plane.maxHull - 18;
+      save.contracts = [0, 1, 2, 4, 7, 8, 10, 11];
       endMission(true, 'Objectives complete and the crown is home on the ice runway.');
     } else if (name === 'title') showTitle();
     render();
@@ -987,7 +1057,7 @@
   }
   window.__gugu = {
     snapshot, setupShot, startMission, showTitle, showMissions, showHangar, showHelp, closeHelp,
-    showPause, resume, dropCargo, rescueAction, barrelRoll, loopLoop, photoPass, startLanding,
+    showPause, resume, dropCargo, rescueAction, barrelRoll, loopLoop, photoPass, startLanding, toggleView, earnContract,
     fire: () => { S.fireCd = 0; fire(); return snapshot(); },
     forceVictory() { S.score += 6000; S.landingBonus = Math.max(S.landingBonus, 1600); endMission(true, 'Objectives complete and the crown is home on the ice runway.'); return snapshot(); },
     forceDefeat() { S.plane.hull = 0; endMission(false, 'Hull destroyed — the patrol plane went down over the fjord.'); return snapshot(); },

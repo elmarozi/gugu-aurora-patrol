@@ -13,6 +13,12 @@ const Art = (() => {
     ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r);
     ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath();
   }
+  // Label clamped inside the canvas so edge labels never clip off-screen.
+  function labelIn(ctx, text, x, y, size, color = '#fff') {
+    ctx.font = `1000 ${size}px "Segoe UI",system-ui,sans-serif`;
+    const half = ctx.measureText(text).width / 2 + 8;
+    label(ctx, text, Math.max(half, Math.min(ctx.canvas.width - half, x)), y, size, color);
+  }
   function label(ctx, text, x, y, size, color = '#fff') {
     ctx.font = `1000 ${size}px "Segoe UI",system-ui,sans-serif`;
     ctx.textAlign = 'center'; ctx.lineWidth = Math.max(3, size / 6);
@@ -138,7 +144,7 @@ const Art = (() => {
     }
     // ice runway strip down the middle
     const rwTop = 52, rwBot = 310;
-    ctx.fillStyle = missionId === 5 ? '#4a3a34' : '#d9edf7';
+    ctx.fillStyle = (missionId === 5 || missionId === 7) ? '#4a3a34' : '#d9edf7';
     ctx.beginPath();
     ctx.moveTo(cx - rwTop, horizon); ctx.lineTo(cx + rwTop, horizon);
     ctx.lineTo(cx + rwBot, H); ctx.lineTo(cx - rwBot, H); ctx.closePath(); ctx.fill();
@@ -165,7 +171,7 @@ const Art = (() => {
       const x = cx + side * (150 + rnd(seg * 7 + 2) * 330) * (0.25 + p * 1.25);
       if (x < -40 || x > W + 40) continue;
       const s = 4 + p * p * 62;
-      if (missionId === 5) {
+      if (missionId === 5 || missionId === 7) {
         ctx.fillStyle = '#3d2a24';
         ctx.beginPath(); ctx.moveTo(x - s * .5, y); ctx.lineTo(x, y - s); ctx.lineTo(x + s * .5, y); ctx.closePath(); ctx.fill();
         ctx.fillStyle = '#ff7b54'; ctx.beginPath(); ctx.arc(x, y - s * .72, s * .09, 0, TAU); ctx.fill();
@@ -321,8 +327,8 @@ const Art = (() => {
       }
     });
     if (r > 24) {
-      label(ctx, passed ? '✓ GATE' : '⛩ STORM GATE', 0, -r - 12, Math.min(30, r * 0.34), passed ? '#a7f36d' : '#e0aaff');
-      if (chain > 1 && !passed) label(ctx, 'CHAIN ×' + chain, 0, r * 0.3, Math.min(26, r * 0.3), '#ffe9a8');
+      label(ctx, passed ? '✓ GATE' : '⛩ STORM GATE', Math.max(-x + 120, Math.min(1280 - x - 120, 0)), -r - 12, Math.min(30, r * 0.34), passed ? '#a7f36d' : '#e0aaff');
+      if (chain > 1 && !passed && r > 95) label(ctx, 'CHAIN ×' + chain, 0, r * 0.3, Math.min(26, r * 0.3), '#ffe9a8');
     }
     ctx.restore();
   }
@@ -393,7 +399,7 @@ const Art = (() => {
     ctx.setLineDash([16, 12]); ctx.lineDashOffset = -t * 60;
     ctx.beginPath(); ctx.arc(0, 0, 50, 0, TAU); ctx.stroke(); ctx.setLineDash([]);
     ctx.restore();
-    if (s > 0.3) label(ctx, kind === 'rescue' ? '🐧 RESCUE PAD — B' : '📦 DROP PAD — C', x, y - 46 * s, Math.min(30, 34 * s), kind === 'rescue' ? '#80ffdb' : '#a7f36d');
+    if (s > 0.3) labelIn(ctx, kind === 'rescue' ? '🐧 RESCUE PAD — B' : '📦 DROP PAD — C', x, y - 52 * s, Math.min(30, 34 * s), kind === 'rescue' ? '#80ffdb' : '#a7f36d');
     // approach strobes chasing toward the pad
     for (let i = 1; i <= 3; i++) {
       ctx.fillStyle = Math.sin(t * 9 - i * 1.6) > 0 ? '#ffe9a8' : 'rgba(255,233,168,.25)';
@@ -419,7 +425,7 @@ const Art = (() => {
       }
       ctx.stroke();
     }
-    if (s > 0.3) label(ctx, '🌪 THERMAL', 0, -hgt - 10, Math.min(26, 30 * s), '#80ffdb');
+    if (s > 0.3) label(ctx, '🌪 THERMAL', Math.max(-x + 300, Math.min(1280 - x - 110, 0)), -hgt - 10, Math.min(26, 30 * s), '#80ffdb');
     ctx.restore();
   }
 
@@ -487,8 +493,8 @@ const Art = (() => {
     }
     ctx.restore();
     if (s > 0.34) {
-      label(ctx, '🏮 ' + name, x, yBase - 158 * s, Math.min(32, 36 * s), '#ffe9a8');
-      label(ctx, shore, x, yBase - 128 * s, Math.min(22, 24 * s), '#bfe9ff');
+      labelIn(ctx, '🏮 ' + name, x, yBase - 162 * s, Math.min(32, 36 * s), '#ffe9a8');
+      labelIn(ctx, shore, x, yBase - 130 * s, Math.min(22, 24 * s), '#bfe9ff');
     }
   }
 
@@ -551,5 +557,134 @@ const Art = (() => {
     ctx.restore();
   }
 
-  return { sky, terrain, plane, penguin, ring, stormGate, drone, fish, pad, thermal, spire, hamlet, floe, landGate, crate, label, rr, rnd };
+
+  // Paper-crane flock for the Thermal Valley patrol.
+  function paperCranes(ctx, W, t) {
+    for (let i = 0; i < 14; i++) {
+      const x = ((rnd(i * 7 + 3) * (W + 300) - t * (26 + i * 3)) % (W + 300) + W + 300) % (W + 300) - 150;
+      const y = 120 + rnd(i * 11 + 5) * 240 + Math.sin(t * 2 + i * 1.7) * 14;
+      const s = 0.7 + rnd(i * 13) * 0.9, flap = Math.sin(t * 6 + i * 2.3) * 0.55;
+      ctx.save(); ctx.translate(x, y); ctx.scale(s, s);
+      ctx.fillStyle = i % 3 ? 'rgba(255,255,255,.92)' : 'rgba(255,214,232,.95)';
+      ctx.strokeStyle = 'rgba(90,120,160,.6)'; ctx.lineWidth = 1.4;
+      ctx.beginPath(); // wings
+      ctx.moveTo(0, 0); ctx.lineTo(-30, -12 - flap * 16); ctx.lineTo(-8, 4); ctx.closePath(); ctx.fill(); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(30, -12 - flap * 16); ctx.lineTo(8, 4); ctx.closePath(); ctx.fill(); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(-16, 8); ctx.lineTo(0, -4); ctx.lineTo(18, 6); ctx.lineTo(2, 12); ctx.closePath(); ctx.fill(); ctx.stroke(); // body
+      ctx.beginPath(); ctx.moveTo(14, 2); ctx.lineTo(30, -10); ctx.lineTo(17, 8); ctx.closePath(); ctx.fill(); // neck/head
+      ctx.restore();
+    }
+  }
+
+  // Lit instrument dashboard: artificial horizon (banks/pitches with the
+  // aircraft), ALT/SPD dials, HDG tape, warning lights. Used full-screen in
+  // cockpit view and as a labelled inset on the chase-view cover.
+  function horizonGauge(ctx, cx, cy, r, bank, pitch) {
+    ctx.save();
+    ctx.beginPath(); ctx.arc(cx, cy, r, 0, TAU); ctx.clip();
+    ctx.translate(cx, cy); ctx.rotate(-bank); ctx.translate(0, pitch * r * 0.9);
+    ctx.fillStyle = '#2e7fc2'; ctx.fillRect(-r * 1.6, -r * 1.6, r * 3.2, r * 1.6);
+    ctx.fillStyle = '#7a5230'; ctx.fillRect(-r * 1.6, 0, r * 3.2, r * 1.6);
+    ctx.strokeStyle = '#fff'; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.moveTo(-r * 1.6, 0); ctx.lineTo(r * 1.6, 0); ctx.stroke();
+    ctx.lineWidth = 2; ctx.strokeStyle = 'rgba(255,255,255,.85)';
+    [-0.5, -0.25, 0.25, 0.5].forEach((f) => {
+      ctx.beginPath(); ctx.moveTo(-r * 0.32, f * r); ctx.lineTo(r * 0.32, f * r); ctx.stroke();
+    });
+    ctx.restore();
+    // fixed aircraft symbol + bezel
+    ctx.strokeStyle = '#ffcf56'; ctx.lineWidth = 4.5;
+    ctx.beginPath();
+    ctx.moveTo(cx - r * 0.62, cy); ctx.lineTo(cx - r * 0.2, cy); ctx.lineTo(cx - r * 0.2, cy + r * 0.14);
+    ctx.moveTo(cx + r * 0.62, cy); ctx.lineTo(cx + r * 0.2, cy); ctx.lineTo(cx + r * 0.2, cy + r * 0.14);
+    ctx.stroke();
+    ctx.fillStyle = '#ffcf56'; ctx.beginPath(); ctx.arc(cx, cy, 4.5, 0, TAU); ctx.fill();
+    ctx.strokeStyle = '#0b1526'; ctx.lineWidth = 7;
+    ctx.beginPath(); ctx.arc(cx, cy, r, 0, TAU); ctx.stroke();
+    ctx.strokeStyle = 'rgba(128,255,219,.8)'; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.arc(cx, cy, r + 4, 0, TAU); ctx.stroke();
+  }
+  function dial(ctx, cx, cy, r, frac, text, value, color) {
+    ctx.fillStyle = '#0b1526'; ctx.beginPath(); ctx.arc(cx, cy, r, 0, TAU); ctx.fill();
+    ctx.strokeStyle = 'rgba(128,255,219,.8)'; ctx.lineWidth = 2.5;
+    ctx.beginPath(); ctx.arc(cx, cy, r, 0, TAU); ctx.stroke();
+    for (let i = 0; i <= 10; i++) {
+      const a = Math.PI * 0.75 + i / 10 * Math.PI * 1.5;
+      ctx.strokeStyle = '#bfe9ff'; ctx.lineWidth = i % 5 ? 2 : 3.4;
+      ctx.beginPath();
+      ctx.moveTo(cx + Math.cos(a) * r * 0.78, cy + Math.sin(a) * r * 0.78);
+      ctx.lineTo(cx + Math.cos(a) * r * 0.92, cy + Math.sin(a) * r * 0.92); ctx.stroke();
+    }
+    const na = Math.PI * 0.75 + Math.max(0, Math.min(1, frac)) * Math.PI * 1.5;
+    ctx.strokeStyle = color; ctx.lineWidth = 4.5;
+    ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(cx + Math.cos(na) * r * 0.74, cy + Math.sin(na) * r * 0.74); ctx.stroke();
+    ctx.fillStyle = '#ffe9a8'; ctx.beginPath(); ctx.arc(cx, cy, 5, 0, TAU); ctx.fill();
+    label(ctx, text, cx, cy + r * 0.52, Math.max(13, r * 0.3), '#80ffdb');
+    label(ctx, value, cx, cy - r * 0.34, Math.max(16, r * 0.42), '#fff');
+  }
+  function cockpit(ctx, W, H, info) {
+    const { bank, pitch, alt, spd, hdg, wind, hullFrac, boost, carrying, contracts, t, def } = info;
+    // canopy frame
+    ctx.strokeStyle = 'rgba(10,18,38,.92)'; ctx.lineWidth = 46;
+    ctx.beginPath(); ctx.arc(W / 2, H * 1.02, W * 0.62, Math.PI * 1.08, Math.PI * 1.92); ctx.stroke();
+    ctx.strokeStyle = 'rgba(128,255,219,.35)'; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.arc(W / 2, H * 1.02, W * 0.62 - 24, Math.PI * 1.08, Math.PI * 1.92); ctx.stroke();
+    ctx.fillStyle = 'rgba(10,18,38,.92)';
+    ctx.beginPath(); ctx.moveTo(0, H); ctx.lineTo(0, 430); ctx.lineTo(120, H); ctx.closePath(); ctx.fill();
+    ctx.beginPath(); ctx.moveTo(W, H); ctx.lineTo(W, 430); ctx.lineTo(W - 120, H); ctx.closePath(); ctx.fill();
+    // nose cone ahead, below the sight line
+    const ng = ctx.createLinearGradient(W / 2 - 90, 0, W / 2 + 90, 0);
+    ng.addColorStop(0, def.body); ng.addColorStop(0.5, '#ffffff'); ng.addColorStop(0.54, def.body); ng.addColorStop(1, def.body);
+    ctx.fillStyle = ng;
+    ctx.beginPath(); ctx.moveTo(W / 2 - 84, 525); ctx.quadraticCurveTo(W / 2, 428, W / 2 + 84, 525);
+    ctx.lineTo(W / 2 + 58, 560); ctx.lineTo(W / 2 - 58, 560); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = def.trim; ctx.beginPath(); ctx.arc(W / 2, 462, 13, 0, TAU); ctx.fill();
+    label(ctx, '♛', W / 2, 508, 30, def.trim);
+    // dashboard
+    const dg = ctx.createLinearGradient(0, 485, 0, H);
+    dg.addColorStop(0, '#16263f'); dg.addColorStop(1, '#060d1c');
+    ctx.fillStyle = dg;
+    ctx.beginPath(); ctx.moveTo(90, H); ctx.lineTo(190, 512); ctx.quadraticCurveTo(W / 2, 468, W - 190, 512);
+    ctx.lineTo(W - 90, H); ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = 'rgba(128,255,219,.55)'; ctx.lineWidth = 3; ctx.stroke();
+    horizonGauge(ctx, W / 2, 592, 60, bank, pitch);
+    dial(ctx, W / 2 - 208, 594, 52, alt / 1300, 'ALT FT', String(alt), '#80ffdb');
+    dial(ctx, W / 2 + 208, 594, 52, (spd - 150) / 380, 'SPD KT', String(spd), '#ffb703');
+    dial(ctx, W / 2 - 348, 578, 40, hdg / 360, 'HDG', String(hdg).padStart(3, '0') + '°', '#c77dff');
+    dial(ctx, W / 2 + 348, 578, 40, boost / 100, 'BOOST', boost > 25 ? 'RDY' : 'LOW', '#ff7b54');
+    // warning / status lights
+    const lights = [
+      ['HULL', hullFrac < 0.3 ? (Math.sin(t * 10) > 0 ? '#ff3355' : '#5c1220') : '#2eff8f'],
+      ['MAIL ' + contracts + '/12', '#ffcf56'],
+      [carrying ? '🐧 ABOARD' : 'NET EMPTY', carrying ? '#80ffdb' : '#3a5a74'],
+      ['WIND ' + Math.abs(Math.round(wind * 3)) + 'KT', Math.abs(wind) > 3 ? '#ffb703' : '#2eff8f'],
+    ];
+    lights.forEach(([txt, col], i) => {
+      const x = W / 2 - 330 + i * 220, y = 516;
+      ctx.fillStyle = 'rgba(4,10,24,.9)'; rr(ctx, x - 92, y - 19, 184, 38, 10); ctx.fill();
+      ctx.strokeStyle = col; ctx.lineWidth = 2; ctx.stroke();
+      ctx.fillStyle = col; ctx.beginPath(); ctx.arc(x - 66, y, 8, 0, TAU); ctx.fill();
+      label(ctx, txt, x + 14, y + 6, 19, '#eaf6ff');
+    });
+    label(ctx, '🕹 COCKPIT VIEW — K', 172, 172, 25, '#ffe9a8');
+  }
+  function cockpitInset(ctx, x, y, info) {
+    const w = 302, h = 100;
+    ctx.fillStyle = 'rgba(6,14,32,.92)'; rr(ctx, x, y, w, h, 14); ctx.fill();
+    ctx.strokeStyle = '#ffb703'; ctx.lineWidth = 3; ctx.stroke();
+    horizonGauge(ctx, x + 54, y + 60, 34, info.bank, info.pitch);
+    label(ctx, '🕹 COCKPIT VIEW — K', x + w / 2 + 24, y + 27, 22, '#ffe9a8');
+    ctx.textAlign = 'left';
+    ctx.font = '1000 20px "Segoe UI",system-ui,sans-serif'; ctx.fillStyle = '#80ffdb';
+    ctx.fillText('ALT ' + info.alt, x + 104, y + 58);
+    ctx.fillStyle = '#ffb703';
+    ctx.fillText('SPD ' + info.spd, x + 104, y + 84);
+    ctx.fillStyle = '#c77dff';
+    ctx.fillText('HDG ' + String(info.hdg).padStart(3, '0') + '°', x + 202, y + 58);
+    ctx.fillStyle = '#ffcf56';
+    ctx.fillText('📮 ' + info.contracts + '/12', x + 202, y + 84);
+    ctx.textAlign = 'center';
+  }
+
+  return { sky, terrain, paperCranes, cockpit, cockpitInset, plane, penguin, ring, stormGate, drone, fish, pad, thermal, spire, hamlet, floe, landGate, crate, label, rr, rnd };
 })();
