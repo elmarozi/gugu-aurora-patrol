@@ -2,6 +2,9 @@
 // slalom, loop-the-loop + barrel roll, photo passes, thermals/wind, radar,
 // ice-runway landing finale, daily-seed endless aurora mode, progression,
 // menus, input, and screenshot/test hooks (window.__gugu).
+// v3: Canyon Rescue Run (numbered slalom gates IN ORDER, wall near-miss
+// bonuses, ledge rescues) + Solstice Night Ferry (rotating lighthouse-beam
+// photo passes, lit ferry, ferry-deck landing finale).
 'use strict';
 (() => {
   const W = 1280, H = 720, HORIZON = H * 0.565;
@@ -39,6 +42,8 @@
     entities: [], crates: [], tracers: [], particles: [], floaters: [],
     cargoStock: 6, carrying: 0, festival: 0, photos: 0, rolls: 0, loops: 0,
     gateChain: 0, gateChainT: 0, bestChain: 0, landing: false, landingBonus: 0,
+    nextSlalom: 1, slalomQueue: [], nearMiss: 0, nearMissT: 0, wallCd: 0,
+    beamPhotos: 0, ferryDeck: false, ferrySpawnT: 0,
     wind: 0, windT: 0, spawnT: 0, hamletIdx: 0, countdown: 0, bannerT: 0, flashT: 0,
     rollT: 0, rollCd: 0, loopT: 0, loopCd: 0, photoCd: 0, fireCd: 0, invulnT: 0, thermalCd: 0,
     result: null, view: 'chase', cockpitInset: false, mouse: { x: W / 2, y: H / 2, down: false, active: false },
@@ -53,8 +58,8 @@
              boost: 100, throttle: 0.55, hdg: 47 };
   }
   S.plane = freshPlane();
-  S.counts = { rings: 0, drones: 0, fish: 0, cargo: 0, rescue: 0, gates: 0 };
-  S.objectives = { rings: 7, drones: 8, fish: 10, cargo: 3, rescue: 3, gates: 5 };
+  S.counts = { rings: 0, drones: 0, fish: 0, cargo: 0, rescue: 0, gates: 0, slalom: 0, ferry: 0 };
+  S.objectives = { rings: 7, drones: 8, fish: 10, cargo: 3, rescue: 3, gates: 5, slalom: 0, ferry: 0 };
 
   function banner(text, secs = 1.6) {
     const b = $('banner'); b.textContent = text; b.classList.add('show'); S.bannerT = secs;
@@ -87,7 +92,13 @@
     if (kind === 'gate') { e.y = y ?? rand(0.3, 0.62); }
     if (kind === 'drone') { e.y = y ?? rand(0.3, 0.78); e.hp = m.droneHp; e.maxHp = m.droneHp; e.fireT = rand(1.2, 3); e.elite = S.mission.id >= 6 && rng() < 0.3; if (e.elite) { e.hp += 2; e.maxHp += 2; } }
     if (kind === 'fish') e.y = y ?? rand(0.2, 0.82);
-    if (kind === 'pad' || kind === 'rescuePad' || kind === 'floe' || kind === 'spire' || kind === 'hamlet') e.y = 0;
+    if (kind === 'pad' || kind === 'rescuePad' || kind === 'floe' || kind === 'spire' || kind === 'hamlet'
+        || kind === 'lighthouse' || kind === 'ferry' || kind === 'ferryLand') e.y = 0;
+    if (kind === 'slalom') { e.y = y ?? rand(0.32, 0.66); e.num = e.num ?? S.nextSlalom; }
+    if (kind === 'floe' && S.mission.id === 9) { e.ledge = true; if (x === null) e.x = (rng() < 0.5 ? -1 : 1) * rand(0.68, 0.92); }
+    if (kind === 'lighthouse' && x === null) e.x = (rng() < 0.5 ? -1 : 1) * rand(0.62, 0.95);
+    if (kind === 'ferry') e.x = x ?? rand(-0.25, 0.25);
+    if (kind === 'ferryLand') { e.x = 0; e.y = 0.3; }
     if (kind === 'hamlet') { e.hamletId = S.hamletIdx % HAMLETS.length; const h = HAMLETS[e.hamletId]; e.name = h[0]; e.shore = h[1]; S.hamletIdx++; e.x = x ?? (rng() < 0.5 ? rand(-0.95, -0.55) : rand(0.55, 0.95)); }
     if (kind === 'land') { e.x = 0; e.y = 0.3; }
     S.entities.push(e);
@@ -100,7 +111,19 @@
     S.spawnT -= dt;
     if (S.spawnT > 0) return;
     S.spawnT = 0.85;
-    if (S.landing) { if (!alive('land')) spawn('land'); return; }
+    if (S.landing) {
+      if (S.mission.id === 10) { if (!alive('ferryLand')) spawn('ferryLand'); }
+      else if (!alive('land')) spawn('land');
+      return;
+    }
+    // v3 signature systems first: keep the numbered slalom course / lighthouses coming.
+    if (S.mission.slalom > 0 && S.counts.slalom < S.objectives.slalom && alive('slalom') < 3 && S.slalomQueue.length) {
+      const num = S.slalomQueue.shift();
+      const e = spawn('slalom', 950, clamp(rand(-0.72, 0.72), -0.8, 0.8)); e.num = num;
+      S.spawnT = 1.15; return;
+    }
+    if (S.mission.ferry > 0 && alive('lighthouse') < 2 && rng() < 0.75) { spawn('lighthouse'); S.spawnT = 1.4; return; }
+    if (S.mission.id === 10 && !alive('ferry') && rng() < 0.5) { spawn('ferry', 900); }
     // Priority: whatever the objectives still need, so a mission is always finishable.
     const wants = [];
     if (need('rings') > alive('ring')) wants.push('ring', 'ring');
@@ -126,7 +149,7 @@
     if (endless) {
       const d = dailySeed(); S.seedKey = d.key; rngState = d.seed;
       S.mission = { ...MISSIONS[3], id: 0, name: 'Endless Aurora', sub: 'Daily seed ' + d.key,
-                    rings: 999, drones: 999, fish: 999, cargo: 999, rescue: 999, gates: 999,
+                    rings: 999, drones: 999, fish: 999, cargo: 999, rescue: 999, gates: 999, slalom: 0, ferry: 0,
                     timeSec: 0, reward: 0, stars: [0, 0, 0] };
     } else {
       rngState = (Date.now() % 2147483647) || 987654321;
@@ -135,9 +158,13 @@
     S.plane = freshPlane();
     S.score = 0; S.combo = 1; S.comboT = 0; S.dist = 0;
     S.timer = endless ? 0 : S.mission.timeSec;
-    S.counts = { rings: 0, drones: 0, fish: 0, cargo: 0, rescue: 0, gates: 0 };
+    S.counts = { rings: 0, drones: 0, fish: 0, cargo: 0, rescue: 0, gates: 0, slalom: 0, ferry: 0 };
     S.objectives = { rings: S.mission.rings, drones: S.mission.drones, fish: S.mission.fish,
-                     cargo: S.mission.cargo, rescue: S.mission.rescue, gates: S.mission.gates };
+                     cargo: S.mission.cargo, rescue: S.mission.rescue, gates: S.mission.gates,
+                     slalom: S.mission.slalom || 0, ferry: S.mission.ferry || 0 };
+    S.nextSlalom = 1;
+    S.slalomQueue = Array.from({ length: S.objectives.slalom }, (_, i) => i + 1);
+    S.nearMiss = 0; S.nearMissT = 0; S.wallCd = 0; S.beamPhotos = 0; S.ferryDeck = false;
     S.entities = []; S.crates = []; S.tracers = []; S.particles = []; S.floaters = [];
     S.cargoStock = 6; S.carrying = 0; S.festival = 0; S.photos = 0; S.rolls = 0; S.loops = 0;
     S.gateChain = 0; S.gateChainT = 0; S.bestChain = 0;
@@ -145,8 +172,17 @@
     S.rollT = S.loopT = S.rollCd = S.loopCd = S.photoCd = S.fireCd = S.invulnT = 0;
     S.result = null; S.mode = 'flight'; S.countdown = 1.05; S.view = 'chase'; S.cockpitInset = false;
     // Opening tableau: ring + gate + hamlet already on the horizon.
-    spawn('ring', 620, 0.1, 0.55); spawn('gate', 880, -0.2, 0.45);
-    spawn('hamlet', 760, 0.78); spawn('fish', 480, -0.3, 0.5); spawn('drone', 840, 0.35, 0.6);
+    if (S.mission.id === 9) {
+      // Numbered slalom 1-2-3 already strung down the canyon + a ledge rescue.
+      [620, 800, 980].forEach((z, i) => { const e = spawn('slalom', z, [-0.25, 0.35, -0.1][i], [0.5, 0.42, 0.58][i]); e.num = S.slalomQueue.shift(); });
+      spawn('floe', 760, 0.82); spawn('ring', 520, 0.15, 0.62); spawn('drone', 880, -0.4, 0.66);
+    } else if (S.mission.id === 10) {
+      spawn('lighthouse', 700, -0.8); spawn('ferry', 860, 0.05);
+      spawn('ring', 560, 0.1, 0.58); spawn('hamlet', 820, 0.85); spawn('drone', 900, 0.4, 0.64);
+    } else {
+      spawn('ring', 620, 0.1, 0.55); spawn('gate', 880, -0.2, 0.45);
+      spawn('hamlet', 760, 0.78); spawn('fish', 480, -0.3, 0.5); spawn('drone', 840, 0.35, 0.6);
+    }
     overlay.innerHTML = ''; hud.classList.remove('hidden');
     banner(endless ? '🌌 ENDLESS AURORA' : `MISSION ${S.mission.id} — ${S.mission.name.toUpperCase()}`, 1.5);
     Sound.count(false); Sound.engine(true, 0.5);
@@ -154,7 +190,7 @@
     return snapshot();
   }
   function objectivesDone() {
-    return ['rings', 'drones', 'fish', 'cargo', 'rescue', 'gates'].every((k) => S.counts[k] >= S.objectives[k]);
+    return ['rings', 'drones', 'fish', 'cargo', 'rescue', 'gates', 'slalom', 'ferry'].every((k) => S.counts[k] >= S.objectives[k]);
   }
   function maybeComplete() {
     if (S.endless || S.landing || S.mode !== 'flight') return;
@@ -164,8 +200,13 @@
     if (S.landing) return;
     S.landing = true; S.timer = Math.max(S.timer, 38);
     S.entities = S.entities.filter((e) => e.kind === 'hamlet' || e.kind === 'thermal');
-    spawn('land', 900);
-    banner('🛬 OBJECTIVES DONE — LAND ON THE ICE RUNWAY!', 2.4);
+    if (S.mission.id === 10) {
+      spawn('ferryLand', 900);
+      banner('⛴️ OBJECTIVES DONE — LAND ON THE FERRY DECK!', 2.4);
+    } else {
+      spawn('land', 900);
+      banner('🛬 OBJECTIVES DONE — LAND ON THE ICE RUNWAY!', 2.4);
+    }
     Sound.festival();
     return snapshot();
   }
@@ -180,6 +221,9 @@
     has('rings', !S.endless && c.rings >= o.rings);
     has('drones', !S.endless && c.drones >= o.drones);
     has('landing', S.landingBonus >= 1400);
+    has('canyon', S.nearMiss >= 3);
+    has('beam', S.beamPhotos >= 3);
+    has('ferrydeck', S.ferryDeck);
     return out;
   }
   function endMission(won, reason = '') {
@@ -303,9 +347,31 @@
     burst(W / 2, 360, '#c77dff', 30, 260); Sound.loop();
     return snapshot();
   }
+  // Lighthouse beam: phase cycles 0..1; aligned (beam sweeping across the
+  // flight path) near phase 0.5. A test hook can lock a lighthouse aligned.
+  const beamPhase = (e) => e.beamLock !== undefined ? e.beamLock : ((S.t * 0.22 + e.seed * 0.137) % 1);
+  const beamAligned = (e) => Math.abs(beamPhase(e) - 0.5) < 0.17;
   function photoPass() {
     if (S.mode !== 'flight' || S.photoCd > 0) return snapshot();
     S.photoCd = 1.4;
+    // Solstice Night Ferry: photo only counts inside the rotating beam.
+    const lhAll = S.entities.filter((e) => e.kind === 'lighthouse' && !e.done && e.z >= 60 && e.z <= 820);
+    const lh = lhAll.find((e) => beamAligned(e)) || lhAll.sort((a, b) => a.z - b.z)[0];
+    if (lh) {
+      S.flashT = 0.22; Sound.photo();
+      if (beamAligned(lh)) {
+        S.photos++; S.beamPhotos++;
+        if (S.objectives.ferry > 0) S.counts.ferry = Math.min(S.objectives.ferry, S.counts.ferry + 1);
+        const pts = addScore(720, W / 2, 255, '🔦 BEAM PHOTO!');
+        banner(`🔦 LIGHTHOUSE BEAM PHOTO ${S.beamPhotos}/${Math.max(3, S.objectives.ferry)} +${fmt(pts)}`, 1.8);
+        burst(W / 2, 300, '#ffe9a8', 30, 240); Sound.festival();
+        maybeComplete();
+      } else {
+        S.photoCd = 0.55;
+        banner('🔦 BEAM MISSED YOU — WAIT FOR THE SWEEP, THEN V!', 1.5);
+      }
+      return snapshot();
+    }
     const ham = nearEnt(['hamlet'], 60, 760, 1.15);
     S.flashT = 0.22; Sound.photo();
     if (ham) {
@@ -411,6 +477,24 @@
     pl.x = clamp(pl.x + (pl.vx + S.wind * 0.012) * dt, -1.08, 1.08);
     pl.y = clamp(pl.y + pl.vy * dt, 0.1, 0.92);
     pl.bank = lerp(pl.bank, clamp(pl.vx, -1, 1) * 0.62, 1 - Math.pow(0.002, dt));
+    // Canyon wall near-miss: skim either wall (not into it) for bonuses.
+    S.wallCd = Math.max(0, S.wallCd - dt);
+    if (S.mission.id === 9 && !S.landing) {
+      const axAbs = Math.abs(pl.x);
+      if (axAbs >= 1.04 && pl.y < 0.8 && S.wallCd <= 0) {
+        S.wallCd = 1.6; S.nearMissT = 0; damage(10, 'CANYON WALL');
+        banner('🏜️ WALL SCRAPE! PULL BACK TO THE RIVER!', 1.4);
+      } else if (axAbs > 0.8 && axAbs < 1.04 && pl.y < 0.8) {
+        S.nearMissT += dt;
+        if (S.nearMissT >= 1.1) {
+          S.nearMissT = 0; S.nearMiss++;
+          const pts = addScore(340 + S.nearMiss * 60, W / 2 + (pl.x > 0 ? 330 : -330), 330, '🏜️ WALL NEAR-MISS!');
+          banner(`🏜️ WALL NEAR-MISS ×${S.nearMiss} +${fmt(pts)}`, 1.3);
+          burst(planeScreen().x + (pl.x > 0 ? 150 : -150), planeScreen().y, '#ffb703', 18, 200);
+          Sound.gate(2 + S.nearMiss);
+        }
+      } else S.nearMissT = Math.max(0, S.nearMissT - dt * 1.6);
+    }
     pl.hdg = (47 + pl.x * 38 + S.dist * 0.7) % 360;
     if (keys.KeyQ) pl.throttle = clamp(pl.throttle - dt * 0.7, 0.15, 1);
     if (keys.KeyE) pl.throttle = clamp(pl.throttle + dt * 0.7, 0.15, 1);
@@ -512,6 +596,44 @@
       case 'drone':
         if (dx < 0.24 && dy < 0.24) { e.done = true; burst(ps.x, ps.y, '#ff7b54', 30, 270); damage(15, 'COLLISION'); }
         break;
+      case 'slalom': {
+        const threaded = dx < 0.36 && dy < 0.34;
+        if (threaded && e.num === S.nextSlalom) {
+          e.done = true; S.counts.slalom++; S.nextSlalom++;
+          const pts = addScore(460 + e.num * 70, ps.x, ps.y - 105, `🏁 GATE ${e.num}!`);
+          banner(e.num >= S.objectives.slalom
+            ? `🏁 SLALOM COURSE COMPLETE — ALL ${S.objectives.slalom} GATES IN ORDER! +${fmt(pts)}`
+            : `🏁 GATE ${e.num} ✓ — NEXT: GATE ${S.nextSlalom} (GOLD) +${fmt(pts)}`, 1.6);
+          burst(ps.x, ps.y - 50, '#ffb703', 30, 260); Sound.gate(e.num); maybeComplete();
+        } else if (threaded) {
+          // Out of order: no credit, gate re-queues behind the course.
+          e.done = true; e.wrong = true;
+          if (!S.slalomQueue.includes(e.num) && e.num >= S.nextSlalom) S.slalomQueue.push(e.num);
+          floater(W / 2, 235, `🏁 GATE ${e.num} OUT OF ORDER — NO CREDIT! NEXT IS ${S.nextSlalom}`, '#ff8fab', 27);
+          breakCombo(''); Sound.denied();
+        } else {
+          // Missed entirely: re-queue so the course stays finishable.
+          if (!S.slalomQueue.includes(e.num) && e.num >= S.nextSlalom) S.slalomQueue.push(e.num);
+          if (e.num === S.nextSlalom) { floater(W / 2, 235, `🏁 GATE ${e.num} MISSED — IT COMES AROUND AGAIN`, '#ffd6e8', 26); breakCombo(''); }
+        }
+        break;
+      }
+      case 'ferryLand': {
+        const centred = 1 - clamp(dx / 0.42, 0, 1);
+        if (dx < 0.42 && pl.y < 0.52) {
+          S.ferryDeck = true;
+          S.landingBonus = Math.round(850 + centred * 1350 + (pl.y < 0.36 ? 300 : 0));
+          S.score += S.landingBonus;
+          banner(`⛴️ FERRY-DECK TOUCHDOWN! +${fmt(S.landingBonus)}`, 2);
+          burst(W / 2, 520, '#ffe9a8', 44, 290); Sound.win();
+          setTimeout(() => { if (S.mode === 'flight') endMission(true, 'Beam photos taken and the crown is home on the Solstice ferry deck.'); }, 650);
+          e.done = true;
+        } else {
+          banner('⛴️ MISSED THE DECK — GO AROUND, LOWER + CENTRED!', 1.9);
+          spawn('ferryLand', 920); e.done = true; Sound.denied();
+        }
+        break;
+      }
       case 'land': {
         const centred = 1 - clamp(dx / 0.42, 0, 1);
         if (dx < 0.42 && pl.y < 0.52) {
@@ -537,7 +659,16 @@
     el.classList.toggle('done', !S.endless && count >= total);
   };
   function nearestHint() {
-    if (S.landing) return 'NEXT: 🛬 LAND gate ahead — fly LOW + CENTRED through it!';
+    if (S.landing) return S.mission.id === 10
+      ? 'NEXT: ⛴️ FERRY DECK ahead — fly LOW + CENTRED onto the lit deck pad!'
+      : 'NEXT: 🛬 LAND gate ahead — fly LOW + CENTRED through it!';
+    if (S.mission.slalom > 0 && S.counts.slalom < S.objectives.slalom)
+      return `NEXT: 🏁 GOLD gate ${S.nextSlalom} IN ORDER · skim wall = near-miss`;
+    if (S.mission.ferry > 0 && S.counts.ferry < S.objectives.ferry) {
+      const lh = nearEnt(['lighthouse'], 40, 900, 9);
+      return lh && beamAligned(lh) ? 'NEXT: 🔦 BEAM ON YOU — press V for the lighthouse photo!'
+        : 'NEXT: 🔦 Lighthouse ahead — photo (V) ONLY while its beam sweeps across you';
+    }
     if (S.carrying > 0) return 'NEXT: 🐧 Penguin aboard! Deliver to a TEAL rescue pad or hamlet — press B';
     const floe = nearEnt(['floe'], 40, 900, 9);
     if (floe && need('rescue') > 0) return 'NEXT: 🐧 Stranded penguin on a floe — fly LOW over it + B to scoop';
@@ -562,6 +693,16 @@
     objChip('obj-rescue', '🐧', 'RESCUE', S.counts.rescue, S.objectives.rescue);
     objChip('obj-gates', '⛩️', 'GATES', S.counts.gates, S.objectives.gates);
     $('obj-festival').innerHTML = `🏮 <b>${S.festival}</b> 📸 <b>${S.photos}</b> ➰ <b>${S.loops}</b>`;
+    const spec = $('obj-special');
+    if (S.mission.slalom > 0) {
+      spec.classList.remove('hidden');
+      spec.innerHTML = `🏁 SLALOM <b>${S.counts.slalom}/${S.objectives.slalom}</b> · NEXT <b>${Math.min(S.nextSlalom, S.objectives.slalom)}</b> · 🏜️ <b>${S.nearMiss}</b>`;
+      spec.classList.toggle('done', S.counts.slalom >= S.objectives.slalom);
+    } else if (S.mission.ferry > 0) {
+      spec.classList.remove('hidden');
+      spec.innerHTML = `🔦 BEAM PHOTOS <b>${S.counts.ferry}/${S.objectives.ferry}</b>`;
+      spec.classList.toggle('done', S.counts.ferry >= S.objectives.ferry);
+    } else spec.classList.add('hidden');
     $('obj-landing').classList.toggle('hidden', !S.landing);
     const alt = Math.round(180 + pl.y * 980), spd = Math.round(190 + pl.throttle * 190 + planeDef().speed * 7);
     $('alt-value').textContent = alt; $('alt-fill').style.height = `${pl.y * 100}%`;
@@ -600,7 +741,8 @@
     const sweep = (S.t * 90) % w;
     r.fillStyle = 'rgba(128,255,219,.18)'; r.fillRect(sweep, 0, 16, h);
     const cols = { ring: '#ffb703', drone: '#ff3355', fish: '#ffd166', pad: '#2ecc71', rescuePad: '#2ec4b6',
-                   floe: '#ffd6e8', gate: '#c77dff', hamlet: '#ff8fab', land: '#ffffff', thermal: '#80ffdb', spire: '#9fd8e8' };
+                   floe: '#ffd6e8', gate: '#c77dff', hamlet: '#ff8fab', land: '#ffffff', thermal: '#80ffdb', spire: '#9fd8e8',
+                   slalom: '#ffb703', lighthouse: '#ffe9a8', ferry: '#7fb6d9', ferryLand: '#2eff8f' };
     let next = null;
     for (const e of S.entities) {
       if (e.done || e.z < 0 || e.z > 1000) continue;
@@ -617,8 +759,10 @@
     r.beginPath(); r.arc(sx - 13, h - 5, 2.6, 0, Math.PI * 2); r.arc(sx + 13, h - 5, 2.6, 0, Math.PI * 2); r.fill();
     const names = { ring: '⭕ NEXT RING', drone: '🛸 DRONE AHEAD', fish: '🐟 FISH', pad: '📦 CARGO PAD — C',
       rescuePad: '🐧 RESCUE PAD — B', floe: '🐧 FLOE — LOW + B', gate: '⛩ STORM GATE', hamlet: '🏮 HAMLET — V',
-      land: '🛬 LAND GATE', thermal: '🌪 THERMAL', spire: '⚠ SPIRE' };
-    $('radar-next').textContent = S.landing ? '🛬 LAND GATE' : (next ? names[next.kind] || 'PATROL' : 'CLEAR SKIES');
+      land: '🛬 LAND GATE', thermal: '🌪 THERMAL', spire: '⚠ SPIRE',
+      slalom: `🏁 GATE ${S.nextSlalom} NEXT`, lighthouse: '🔦 LIGHTHOUSE — V IN BEAM',
+      ferry: '⛴️ NIGHT FERRY', ferryLand: '⛴️ FERRY DECK' };
+    $('radar-next').textContent = S.landing ? (S.mission.id === 10 ? '⛴️ FERRY DECK' : '🛬 LAND GATE') : (next ? names[next.kind] || 'PATROL' : 'CLEAR SKIES');
   }
 
   // ---------- render ----------
@@ -646,7 +790,18 @@
         case 'thermal': Art.thermal(ctx, p.x, HORIZON + (668 - HORIZON) * p.p, p.s, S.t); break;
         case 'spire': Art.spire(ctx, p.x, HORIZON + (668 - HORIZON) * p.p, p.s, S.mission.id === 5 || S.mission.id === 7); break;
         case 'hamlet': Art.hamlet(ctx, p.x, HORIZON + (668 - HORIZON) * p.p, p.s * 0.92, S.t, e.name, e.shore, e.seed); break;
-        case 'floe': Art.floe(ctx, p.x, HORIZON + (668 - HORIZON) * p.p, p.s, S.t, e.done); break;
+        case 'floe':
+          if (e.ledge) Art.ledge(ctx, p.x, HORIZON + (668 - HORIZON) * p.p, p.s, S.t, e.done);
+          else Art.floe(ctx, p.x, HORIZON + (668 - HORIZON) * p.p, p.s, S.t, e.done);
+          break;
+        case 'slalom': {
+          const state = e.done ? (e.wrong ? 'wrong' : 'done') : e.num === S.nextSlalom ? 'next' : 'upcoming';
+          Art.slalomGate(ctx, p.x, p.y, 20 + p.p * 112, S.t, e.num, state);
+          break;
+        }
+        case 'lighthouse': Art.lighthouse(ctx, p.x, HORIZON + (668 - HORIZON) * p.p, p.s * 1.05, S.t, beamPhase(e), beamAligned(e)); break;
+        case 'ferry': Art.ferry(ctx, p.x, HORIZON + (668 - HORIZON) * p.p, p.s * 0.95, S.t, false); break;
+        case 'ferryLand': Art.ferry(ctx, p.x, HORIZON + (668 - HORIZON) * p.p, Math.max(p.s, 0.55), S.t, true); break;
       }
     }
     for (const c of S.crates) {
@@ -699,12 +854,12 @@
     const invuln = S.invulnT > 0 && Math.sin(S.t * 26) > 0 || S.rollT > 0 || S.loopT > 0;
     // wingmen first (behind lead), labelled, looping/rolling in formation
     const wm = [
-      { dx: -225, dy: 52 + Math.sin(S.t * 3.1) * 7, name: '🐧 PEBBLE', scarf: '#2ec4b6' },
-      { dx: 225, dy: 52 + Math.cos(S.t * 2.7) * 7, name: '🐧 NIXIE', scarf: '#ff5d8f' },
+      { dx: -262, dy: 64 + Math.sin(S.t * 3.1) * 7, name: '🐧 PEBBLE', scarf: '#2ec4b6' },
+      { dx: 262, dy: 64 + Math.cos(S.t * 2.7) * 7, name: '🐧 NIXIE', scarf: '#ff5d8f' },
     ];
     for (const w of wm) {
       const wx = ps.x + w.dx, wy = ps.y + w.dy + loopY * 0.92;
-      Art.plane(ctx, wx, wy, 0.62, def, S.plane.bank * 0.85, rollAngle,
+      Art.plane(ctx, wx, wy, 0.74, def, S.plane.bank * 0.85, rollAngle,
         { t: S.t, scarf: w.scarf, crown: false, name: w.name, loopScaleY, invuln: S.loopT > 0 || S.rollT > 0 });
     }
     // exhaust / boost flames
@@ -713,7 +868,7 @@
       ctx.beginPath(); ctx.moveTo(ps.x - 17, ps.y + loopY + 52); ctx.lineTo(ps.x, ps.y + loopY + 112 + Math.sin(S.t * 40) * 14);
       ctx.lineTo(ps.x + 17, ps.y + loopY + 52); ctx.closePath(); ctx.fill();
     }
-    Art.plane(ctx, ps.x, ps.y + bob * 0.4 + loopY, 1.02, def, S.plane.bank, rollAngle,
+    Art.plane(ctx, ps.x, ps.y + bob * 0.4 + loopY, 1.24, def, S.plane.bank, rollAngle,
       { t: S.t, crown: true, carrying: S.carrying > 0, loopScaleY, invuln });
     // aim reticle
     ctx.strokeStyle = 'rgba(255,233,168,.9)'; ctx.lineWidth = 2.6;
@@ -766,17 +921,18 @@
     const d = dailySeed();
     setScreen(`<div class="screen">
       <h1 class="game-title">GUGU<br><span class="aurora">AURORA PATROL</span></h1>
-      <div class="tagline">8 patrols · 48 objective quotas · 12 hamlets · 12 Royal Mail contracts · 3 aircraft · 20 upgrade levels · 10 medals · cockpit + chase view</div>
+      <div class="tagline">10 patrols · 72 objective quotas · numbered canyon slalom · lighthouse-beam photos · ferry-deck landing · 12 Royal Mail contracts · 13 medals</div>
       <div class="sub">Baron Blizzard's drones raid the fjords and strand penguins on cracking floes.
       Thread rings, drop cargo, scoop the stranded home, chain storm gates for time,
-      photo-pass twelve named shores with Pebble &amp; Nixie on your wings — then land on the ice runway.</div>
+      photo-pass twelve named shores with Pebble &amp; Nixie on your wings — thread the numbered
+      canyon slalom in order, catch the lighthouse beam, and land on the night ferry deck.</div>
       <div class="btn-row">
         <button class="big-btn" id="btn-fly">✈️ FLY — MISSION MAP</button>
         <button class="big-btn purple" id="btn-endless">🌌 ENDLESS AURORA · ${d.key}</button>
         <button class="big-btn alt" id="btn-hangar">🛩️ ROYAL HANGAR</button>
         <button class="big-btn alt" id="btn-how">❓ HOW TO PLAY</button>
       </div>
-      <div class="pilot-log">🪙 ${fmt(save.gold)} gold · ⭐ ${Object.values(save.stars).reduce((a, b) => a + b, 0)}/24 ·
+      <div class="pilot-log">🪙 ${fmt(save.gold)} gold · ⭐ ${Object.values(save.stars).reduce((a, b) => a + b, 0)}/30 ·
         📮 Royal Mail ${(save.contracts || []).length}/12 stamps · 🌌 Endless best ${fmt(save.bestEndless)}<br>🏅 ${medalLine()}</div>
     </div>`);
     $('btn-fly').onclick = () => { Sound.click(); showMissions(); };
@@ -793,14 +949,14 @@
         <div class="m-num"><span class="m-big">${m.id}</span> MISSION ${m.id} · ${m.terrain.toUpperCase()} · ${m.weather.toUpperCase()}</div>
         <div class="m-name">${locked ? '🔒 ' : ''}${m.name}</div>
         <div class="m-sub">${m.sub}</div>
-        <div class="m-meta">⭕ ${m.rings} · 🛸 ${m.drones} · 🐟 ${m.fish} · 📦 ${m.cargo} · 🐧 ${m.rescue} · ⛩️ ${m.gates}<br>
+        <div class="m-meta">⭕ ${m.rings} · 🛸 ${m.drones} · 🐟 ${m.fish} · 📦 ${m.cargo} · 🐧 ${m.rescue} · ⛩️ ${m.gates}${m.slalom ? ` · 🏁 ${m.slalom} numbered` : ''}${m.ferry ? ` · 🔦 ${m.ferry} beam` : ''}<br>
         ⏱ ${Math.floor(m.timeSec / 60)}:${String(m.timeSec % 60).padStart(2, '0')} · 🪙 ${m.reward} · 💨 wind ${m.wind}</div>
         <div class="m-stars">${'★'.repeat(st)}${'☆'.repeat(3 - st)}</div>
       </button>`;
     }).join('');
     setScreen(`<div class="screen solid">
-      <h2>🗺️ PATROL MAP — 8 AURORA PATROLS</h2>
-      <div class="sub">Every patrol: rings + drones + fish + cargo + 🐧 rescues + ⛩ storm gates, then the 🛬 ice-runway landing.
+      <h2>🗺️ PATROL MAP — 10 AURORA PATROLS</h2>
+      <div class="sub">Rings + drones + fish + cargo + 🐧 rescues + ⛩ storm gates — plus 🏁 numbered canyon slalom (9) and 🔦 lighthouse-beam photos + ⛴️ ferry-deck landing (10).
       &nbsp;🪙 ${fmt(save.gold)} · 🏅 ${medalLine()}</div>
       <div class="mission-grid">${cards}</div>
       <div class="btn-row">
@@ -886,6 +1042,8 @@
         <div>🌪 Thermals lift + refill boost; 💨 crosswinds push you</div><div>🛬 Finish objectives, then fly the LAND gate low + centred</div>
         <div><kbd>K</kbd> 🕹 <b>cockpit view</b> — lit horizon + ALT/SPD/HDG dials (K again = chase view)</div>
         <div>📮 <b>Royal Mail contracts</b>: 12 hamlet stamps — earn by photo pass (V), rescue delivery (B) or cargo drop (C) at that hamlet; board in the hangar</div>
+        <div>🏁 <b>Canyon slalom</b> (patrol 9): thread numbered gates <b>in order</b> — gold = next, out of order = no credit; skim either canyon wall for 🏜️ near-miss bonuses (touch it and you scrape!)</div>
+        <div>🔦 <b>Lighthouse beam</b> (patrol 10): press <kbd>V</kbd> only while the rotating beam sweeps across you; finale = land low + centred on the ⛴️ <b>ferry deck</b></div>
         <div><kbd>P</kbd> pause · <kbd>H</kbd> help · <kbd>R</kbd> restart</div><div><kbd>M</kbd> mute · 🌌 Endless = daily-seed aurora run</div>
       </div>
       <div class="btn-row"><button class="big-btn" id="btn-close-help">✈️ BACK TO THE SKY</button></div></div>`);
@@ -939,6 +1097,8 @@
           ${row('🐧', 'Penguins rescued', `${c.rescue}/${S.endless ? '∞' : o.rescue}`)}
           ${row('⛩️', 'Storm gates (best chain)', `${c.gates}/${S.endless ? '∞' : o.gates} · ×${S.bestChain}`)}
           ${row('➰', 'Loops / 🌀 rolls / 📸 photos / 🏮 hamlets', `${S.loops} / ${S.rolls} / ${S.photos} / ${S.festival}`)}
+          ${o.slalom ? row('🏁', 'Numbered slalom gates (in order)', `${c.slalom}/${o.slalom} · 🏜️ wall near-misses ${S.nearMiss}`) : ''}
+          ${o.ferry ? row('🔦', 'Lighthouse-beam photos', `${c.ferry}/${o.ferry}${S.ferryDeck ? ' · ⛴️ ferry-deck landing ✓' : ''}`) : ''}
           ${row('🛬', 'Landing bonus', fmt(S.landingBonus))}
           ${row('📮', 'Royal Mail stamps', `${(save.contracts || []).length}/12`)}
           ${row('🪙', 'Gold earned', `+${fmt(r.goldEarned)} (total ${fmt(save.gold)})`)}
@@ -1006,6 +1166,8 @@
       landing: S.landing, landingBonus: S.landingBonus, gold: save.gold, plane: save.plane,
       unlocked: save.unlocked, entities: S.entities.length, view: S.view,
       contracts: [...(save.contracts || [])], contractCount: (save.contracts || []).length,
+      nextSlalom: S.nextSlalom, slalomQueue: [...S.slalomQueue], nearMiss: S.nearMiss,
+      beamPhotos: S.beamPhotos, ferryDeck: S.ferryDeck,
       missionsTotal: MISSIONS.length,
       kinds: S.entities.reduce((a, e) => { a[e.kind] = (a[e.kind] || 0) + 1; return a; }, {}),
       result: S.result,
@@ -1013,30 +1175,31 @@
   }
   function setupShot(name) {
     if (name === 'cover') {
+      // Clean canyon cover: big chase aircraft, gold NEXT gate 4 ahead,
+      // gate 5 behind it, ledge penguin, river + walls, big ALT/SPD/HDG.
       save.gold = Math.max(save.gold, 2450); save.plane = 'icewing';
       if (!save.owned.includes('icewing')) save.owned.push('icewing');
       save.contracts = [0, 1, 2, 4, 7, 8, 10];
-      startMission(4); S.countdown = 0; S.cockpitInset = true; S.hamletIdx = 1;
-      S.score = 12840; S.combo = 3.5; S.comboT = 99; S.gateChainT = 99; S.timer = 96; S.gateChain = 3; S.bestChain = 3;
-      S.counts = { rings: 4, drones: 5, fish: 7, cargo: 2, rescue: 1, gates: 3 };
-      S.festival = 2; S.photos = 2; S.loops = 1; S.rolls = 1; S.carrying = 1; S.cargoStock = 4;
-      S.plane.x = 0.02; S.plane.y = 0.5; S.plane.hull = S.plane.maxHull - 14; S.plane.boost = 72;
+      startMission(9); S.countdown = 0; S.cockpitInset = false;
+      S.score = 14920; S.combo = 3.5; S.comboT = 99; S.timer = 118;
+      S.counts = { rings: 3, drones: 4, fish: 6, cargo: 2, rescue: 2, gates: 2, slalom: 3, ferry: 0 };
+      S.nextSlalom = 4; S.slalomQueue = [6, 7, 8]; S.nearMiss = 2;
+      S.festival = 1; S.photos = 1; S.loops = 1; S.rolls = 1; S.carrying = 1; S.cargoStock = 4;
+      S.plane.x = 0.1; S.plane.y = 0.5; S.plane.bank = -0.22;
+      S.plane.hull = S.plane.maxHull - 10; S.plane.boost = 78;
       S.entities = [];
-      spawn('hamlet', 150, 1.25); spawn('hamlet', 820, -0.95);
-      spawn('ring', 230, 0.05, 0.56); spawn('ring', 600, -0.3, 0.7);
-      spawn('gate', 300, -0.58, 0.46); spawn('drone', 300, 0.64, 0.76);
-      spawn('drone', 740, -0.5, 0.62); spawn('fish', 540, 0.34, 0.84);
-      spawn('pad', 190, -0.8); spawn('rescuePad', 230, 0.42);
-      spawn('thermal', 300, -1.5); spawn('spire', 780, 0.95);
-      S.mouse.x = 880; S.mouse.y = 250;
-      banner('🐧 PENGUIN ABOARD!', 3);
-      floater(565, 272, '+1,820 ⛩ GATE CHAIN ×3', '#e0aaff', 32);
+      const g4 = spawn('slalom', 340, -0.3, 0.6); g4.num = 4;
+      const g5 = spawn('slalom', 680, 0.42, 0.46); g5.num = 5;
+      spawn('floe', 175, 1.12);
+      spawn('drone', 760, 0.55, 0.72);
+      S.mouse.x = 760; S.mouse.y = 270;
+      banner('🏁 GATE 4 NEXT!', 3);
       updateHud();
     } else if (name === 'missions') {
-      save.gold = Math.max(save.gold, 2450); save.unlocked = 8;
-      save.stars = { 1: 3, 2: 3, 3: 2, 4: 2, 5: 1, 6: 1, 7: 1 };
+      save.gold = Math.max(save.gold, 2450); save.unlocked = 10;
+      save.stars = { 1: 3, 2: 3, 3: 2, 4: 2, 5: 1, 6: 1, 7: 1, 8: 1, 9: 1 };
       save.contracts = [0, 1, 2, 4, 7, 8, 10];
-      save.medals = ['festival', 'photo', 'loop', 'rescue', 'slalom', 'cargo'];
+      save.medals = ['festival', 'photo', 'loop', 'rescue', 'slalom', 'cargo', 'canyon'];
       showMissions();
     } else if (name === 'hangar') {
       save.gold = Math.max(save.gold, 2450); save.owned = ['cub', 'icewing', 'galaxy'];
@@ -1045,12 +1208,13 @@
       showHangar();
     } else if (name === 'victory') {
       save.plane = 'icewing'; if (!save.owned.includes('icewing')) save.owned.push('icewing');
-      startMission(4); S.countdown = 0;
-      S.counts = { ...S.objectives }; S.score = 18450; S.combo = 4;
-      S.festival = 4; S.photos = 3; S.loops = 3; S.rolls = 2; S.bestChain = 5; S.gateChain = 5;
-      S.landing = true; S.landingBonus = 2050; S.plane.hull = S.plane.maxHull - 18;
+      startMission(10); S.countdown = 0;
+      S.counts = { ...S.objectives }; S.score = 24180; S.combo = 4;
+      S.festival = 4; S.photos = 5; S.loops = 3; S.rolls = 2; S.bestChain = 5; S.gateChain = 5;
+      S.beamPhotos = 3; S.nearMiss = 0; S.ferryDeck = true;
+      S.landing = true; S.landingBonus = 2350; S.plane.hull = S.plane.maxHull - 14;
       save.contracts = [0, 1, 2, 4, 7, 8, 10, 11];
-      endMission(true, 'Objectives complete and the crown is home on the ice runway.');
+      endMission(true, 'Beam photos taken and the crown is home on the Solstice ferry deck.');
     } else if (name === 'title') showTitle();
     render();
     return snapshot();
@@ -1070,6 +1234,9 @@
     spawnThermal: (x = S.plane.x, z = 140) => { spawn('thermal', z, x); return snapshot(); },
     spawnRing: (x = S.plane.x, z = 320, y = S.plane.y) => { spawn('ring', z, x, y); return snapshot(); },
     spawnDrone: (x = S.plane.x, z = 320, y = S.plane.y) => { spawn('drone', z, x, y); return snapshot(); },
+    spawnSlalom: (num, x = S.plane.x, z = 320, y = S.plane.y) => { const e = spawn('slalom', z, x, y); e.num = num; return snapshot(); },
+    spawnLighthouse: (x = -0.8, z = 420, aligned = true) => { S.entities.forEach((o) => { if (o.kind === 'lighthouse') o.beamLock = 0.05; }); const e = spawn('lighthouse', z, x); e.beamLock = aligned ? 0.5 : 0.05; return snapshot(); },
+    spawnFerry: (x = 0, z = 500) => { spawn('ferry', z, x); return snapshot(); },
     setPlane: (x, y) => { S.plane.x = x; S.plane.y = y; return snapshot(); },
     setTimer: (s) => { S.timer = s; return snapshot(); },
     damage: (n) => { S.invulnT = 0; damage(n, 'TEST HIT'); return snapshot(); },

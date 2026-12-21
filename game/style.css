@@ -147,3 +147,13 @@ kbd{background:#eaf6ff;color:#10203c;border-radius:6px;padding:1px 8px;font-fami
 .stamp-shore{font-size:11px}
 .screen.hangar-screen .btn-row{margin-top:10px}
 .screen.hangar-screen .big-btn{padding:9px 28px;font-size:19px}
+
+/* v3: bigger instruments, 10-patrol map */
+.tape{width:104px}.tape-value{font-size:44px}.tape-label{font-size:15px}
+#hud-hdg{font-size:21px}#wind-value{font-size:17px}
+.mission-grid{grid-template-columns:repeat(5,1fr);gap:10px;max-width:1180px}
+.mission-card{padding:9px 11px}.mission-card .m-name{font-size:17.5px}
+.mission-card .m-meta{font-size:12.5px}.mission-card .m-sub{font-size:12px}
+#obj-special{background:rgba(255,183,3,.38);border-color:#ffb703;font-size:15px}
+.screen h2{font-size:42px}
+.results table{font-size:15.5px}

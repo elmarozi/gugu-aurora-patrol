@@ -1,4 +1,4 @@
-# Gugu Aurora Patrol — 8 patrols · 48 objective quotas · 12 hamlets · 12 Royal Mail contracts · 3 aircraft · 20 upgrade levels · 10 medals · cockpit + chase view
+# Gugu Aurora Patrol — 10 patrols · 72 objective quotas · numbered canyon slalom · lighthouse-beam photos · ferry-deck landing · 12 Royal Mail contracts · 3 aircraft · 20 upgrade levels · 13 medals · cockpit + chase view
 
 [![make.fun · best-flight-game-20261220-1200](https://make.fun/badge/best-flight-game-20261220-1200.svg)](https://make.fun/bounty/best-flight-game-20261220-1200?utm_source=github&utm_medium=readme&utm_campaign=best-flight-game-20261220-1200)
 [![rank](https://make.fun/badge/best-flight-game-20261220-1200/elmarozi/gugu-aurora-patrol/rank.svg)](https://make.fun/bounty/best-flight-game-20261220-1200/leaderboard?utm_source=github&utm_medium=readme&utm_campaign=best-flight-game-20261220-1200)
@@ -16,22 +16,39 @@ home to teal rescue pads, ride thermals through crosswinds, splash the
 drones, gather fish, fly the lantern-festival route over twelve named
 hamlets on named shores with two penguin wingmen on your wings, throw
 **loop-the-loops** and barrel rolls for style, stamp the **12 Royal Mail
-contracts**, and bring the crown home through **eight patrols**: dawn coast,
+contracts**, and bring the crown home through **ten patrols**: dawn coast,
 pine valley, blizzard pass, aurora dusk, volcanic ash canyon, the galaxy
-aurora finale, the **Volcano Mail Run** and the **Paper-Crane Thermal
-Valley**. Fly **chase view** or press **K** for the lit-instrument
+aurora finale, the **Volcano Mail Run**, the **Paper-Crane Thermal
+Valley**, the **Canyon Rescue Run** — numbered slalom gates threaded **in
+order** between stratified canyon walls over a winding river, wall
+near-miss bonuses, penguins stranded on rock ledges — and the **Solstice
+Night Ferry**: rotating lighthouse beams over moonlit water, photo passes
+that only count inside the beam, and a landing finale on the lit ferry's
+moving deck. Fly **chase view** or press **K** for the lit-instrument
 **cockpit view**. Every patrol ends the same
 way: a low, centred run through the LAND gate onto the **ice runway**.
 Between patrols, chase the **daily-seed Endless Aurora**.
 
 ## How to play
 
+- **🏁 Canyon Rescue Run (patrol 9):** 8 **numbered slalom gates** strung
+  down a stratified canyon — the next gate glows gold with a big number
+  disc; thread them **in order** (out of order earns no credit and the gate
+  re-queues), skim either wall for **🏜️ near-miss bonuses** (touch it and
+  you scrape hull), scoop stranded penguins off **rock ledges** above the
+  river. HUD chip tracks SLALOM n/8, NEXT gate and near-misses.
+- **🔦 Solstice Night Ferry (patrol 10):** moonlit strait, two lighthouses
+  sweeping rotating twin beams, the lit ferry steaming below with string
+  lights and a wake. A **beam photo (V)** only counts while a beam sweeps
+  across you (3 needed; mistimed shots tell you to wait for the sweep), and
+  the finale is a low, centred **⛴️ ferry-deck landing** on the glowing
+  deck pad instead of the ice runway.
 - **Cockpit + chase view (K):** chase view keeps the aircraft in frame;
   cockpit view puts you behind a lit dashboard — an artificial horizon that
   banks and pitches with the aircraft, ALT/SPD/HDG/boost dials with live
   values, HULL/MAIL/ABOARD/WIND warning lights, canopy frame and nose cone,
-  wingmen still on both wings. The cover screenshot shows chase view with a
-  labelled cockpit inset.
+  wingmen still on both wings. The cover screenshot shows the canyon chase view: big aircraft, gold
+  NEXT gate 4 ahead, ledge penguin, river below, big ALT/SPD/HDG.
 - **📮 Royal Mail contracts:** 12 named contracts, one per hamlet, on a
   contracts board in the hangar. Earn each stamp in play — a **photo pass
   (V)**, a **penguin-rescue delivery (B)** or a **cargo drop (C)** at that
@@ -45,7 +62,9 @@ Between patrols, chase the **daily-seed Endless Aurora**.
   hull, boost, penguin-aboard + cargo stock, mission timer, score and combo.
 - Each mission sets **six objectives** against the clock — ⭕ rings,
   🛸 drones, 🐟 fish, 📦 cargo drops (**C** over a green pad), 🐧 **penguin
-  rescues** and ⛩️ **storm gates**. Glowing **thermal columns** 🌪️ give lift
+  rescues** and ⛩️ **storm gates** — plus a seventh signature quota on the
+  last two patrols (🏁 8 numbered slalom gates / 🔦 3 beam photos), for
+  **72 objective quotas** in total. Glowing **thermal columns** 🌪️ give lift
   and boost; crosswind gusts push you sideways. Chains build a **combo**
   that multiplies score; a missed ring or a hit breaks it. Ice spires,
   drone fire and collisions chew your **hull**.
@@ -69,9 +88,11 @@ Between patrols, chase the **daily-seed Endless Aurora**.
   framed ahead for a **photo pass** (flash, frame corners, score).
 - **Wingmen:** Pebble and Nixie fly labelled formation, loop and roll with
   you, and add aimed fire against your target drone.
-- **🏅 Medals:** Lantern Festival, Photo Ace, Loop Ace, Barrel Roll, Rescue
-  Hero, Storm Slalom, Cargo Master, Ring Ace, Drone Ace and Perfect
-  Landing — awarded on the results screen, kept in your pilot log.
+- **🏅 Medals (13):** Lantern Festival, Photo Ace, Loop Ace, Barrel Roll,
+  Rescue Hero, Storm Slalom, Cargo Master, Ring Ace, Drone Ace, Perfect
+  Landing, Canyon Ace (3 wall near-misses), Beam Photographer (3 beam
+  photos) and Ferry Deck Landing — awarded on the results screen, kept in
+  your pilot log.
 - **🛬 Ice-runway landing finale:** finishing the objectives extends the
   timer and lights the **LAND gate**. Fly through it low and centred for a
   touchdown bonus; miss and you go around; run the clock out and you still
@@ -79,12 +100,13 @@ Between patrols, chase the **daily-seed Endless Aurora**.
 - **🌌 Endless Aurora:** a daily-seed endless patrol (same sky for every
   pilot that day) — quotas never end, speed and drone fire keep rising,
   best score and gold banked on the results screen.
-- **8 missions** (48 objective quotas) with rising difficulty: varied
+- **10 missions** (72 objective quotas) with rising difficulty: varied
   terrain, weather (clear, light snow, blizzard, aurora, ashfall, aurora
-  night, volcano ash, thermal breeze), time of day, crosswinds, tougher
-  drones that shoot back, denser spire fields — ending with the Volcano Mail
-  Run over the lava fjord and the Paper-Crane Thermal Valley, paper cranes
-  riding the thermals.
+  night, volcano ash, thermal breeze, canyon breeze, solstice night), time
+  of day, crosswinds, tougher drones that shoot back, denser spire fields —
+  ending with the Volcano Mail Run, the Paper-Crane Thermal Valley, the
+  Canyon Rescue Run's numbered slalom and the Solstice Night Ferry's
+  lighthouse beams + ferry-deck landing.
 - **Progression:** ⭐ stars (score thresholds) and 🪙 gold unlock the next
   patrol; buy the **Icewing Interceptor** and **Galaxy Crown Jet** and five
   levels each of **Engine**, **Armor**, **Fish Magnet** and **Rescue Winch**
@@ -92,7 +114,8 @@ Between patrols, chase the **daily-seed Endless Aurora**.
   contracts board. Progress saves in `localStorage`.
 - Controls: **W A S D / ←↑↓→** pitch and bank, **mouse** steers and aims,
   **Space / click** fire, **G** loop-the-loop, **F** barrel roll, **B**
-  rescue scoop/deliver, **C / X** drop cargo, **V** photo pass, **K**
+  rescue scoop/deliver (floes and canyon ledges), **C / X** drop cargo,
+  **V** photo pass (hamlets, and lighthouse beams on patrol 10), **K**
   cockpit/chase view, **Shift**
   boost, **Q / E** throttle, **P** pause, **H** help/tutorial, **R**
   restart, **M** mute. Pause, help, win/lose and restart are all in-game.
@@ -127,29 +150,34 @@ mkdir -p out && MAKEFUN_OUTPUT_DIR=out node main.ts
   hull/boost/aboard bars), menu overlay
 - `game/style.css` — aurora ice-kingdom theme, glass HUD panels, mission
   map, hangar and results screens
-- `game/src/data.js` — 8 missions / 48 objective quotas
-  (terrain/weather/palettes incl. rescue + storm-gate quotas), 3 aircraft,
-  4 upgrade tracks × 5 levels, 12 named hamlets/shores, 12 Royal Mail
-  contracts, 10 medals
+- `game/src/data.js` — 10 missions / 72 objective quotas
+  (terrain/weather/palettes incl. rescue, storm-gate, numbered-slalom and
+  beam-photo quotas), 3 aircraft, 4 upgrade tracks × 5 levels, 12 named
+  hamlets/shores, 12 Royal Mail contracts, 13 medals
 - `game/src/art.js` — procedural canvas art: aurora ribbons, parallax
-  ridges, perspective terrain + ice runway, golden rings, storm-gate
+  ridges, perspective terrain + ice runway, stratified canyon walls +
+  winding river, moonlit sea + moon-path, numbered slalom gates (gold NEXT
+  / dim upcoming), striped lighthouses with rotating twin beams, lit night
+  ferry with wake + deck pad, rock-ledge rescues, golden rings, storm-gate
   pylons, drones, ice spires, fish, cargo/rescue pads, thermal columns,
   lantern hamlets, rescue floes with waving penguins, parachute crates,
   the LAND gate, paper-crane flock, lit cockpit dashboard (artificial
-  horizon, ALT/SPD/HDG/boost dials, warning lights) + cockpit inset,
+  horizon, ALT/SPD/HDG/boost dials, warning lights),
   penguin-piloted aircraft with rescue net
 - `game/src/game.js` — flight model, cockpit/chase views, Royal Mail
-  contract stamps, combat, cargo drops, penguin rescue,
-  storm-gate chains, loop/barrel-roll formation aerobatics, photo passes,
+  contract stamps, combat, cargo drops, penguin rescue (floes + ledges),
+  storm-gate chains, numbered slalom in-order logic + re-queue, canyon wall
+  near-miss/scrape, lighthouse-beam photo timing, ferry-deck landing,
+  loop/barrel-roll formation aerobatics, photo passes,
   thermals/wind, radar, ice-runway landing finale, daily-seed endless mode,
   combos, spawning, progression, menus, input, screenshot/test hooks
   (`window.__gugu`)
 - `game/src/audio.js` — WebAudio sound effects and engine hum, synthesised
-- `screenshots/` — four 1280×720 screenshots: mid-action aurora patrol with
-  wingmen, penguin aboard, rescue pad, storm gate, hamlet lanterns, thermal,
-  radar, NEXT objective banner and a labelled cockpit-view inset (cover),
-  8-patrol mission map, royal hangar with the 12-stamp Royal Mail contracts
-  board, mission-complete results with medals and landing bonus
+- `screenshots/` — four 1280×720 screenshots: clean canyon chase cover
+  (big aircraft + wingmen, gold NEXT gate 4, gate 5 behind, ledge penguin,
+  river + stratified walls, big ALT/SPD/HDG), 10-patrol mission map, royal
+  hangar with the 12-stamp Royal Mail contracts board, Solstice Night Ferry
+  results with beam-photo / ferry-deck rows and medals
 
 ## License
 
